@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Public Supabase values are safe to commit (publishable key, protected by row-level security)
+!.env.production
