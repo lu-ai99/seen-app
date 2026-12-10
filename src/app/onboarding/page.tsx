@@ -4,7 +4,7 @@ export default async function Onboarding({ searchParams }: { searchParams: Promi
   const { error } = await searchParams;
   return (
     <main className="shell">
-      <div className="topbar"><span className="wordmark"><img src="/seen-mark.svg" alt="" />SEEN</span></div>
+      <div className="topbar"><span className="wordmark"><img src="/seen-mark.svg" alt="" />SEEN<span className="ar" lang="ar" dir="rtl">سين</span></span></div>
       <section className="section stack">
         <p className="eyebrow">Welcome</p>
         <h1>Set up your family</h1>

@@ -7,11 +7,11 @@ export default async function Home() {
 
   return (
     <main className="shell">
-      <div className="topbar"><span className="wordmark"><img src="/seen-mark.svg" alt="" />SEEN</span>
+      <div className="topbar"><span className="wordmark"><img src="/seen-mark.svg" alt="" />SEEN<span className="ar" lang="ar" dir="rtl">سين</span></span>
         <Link className="btn ghost" href={user ? "/app" : "/login"}>{user ? "Open my family" : "Sign in"}</Link>
       </div>
       <section className="hero stack" style={{ marginTop: 24 }}>
-        <p className="eyebrow">Family health, together</p>
+        <p className="eyebrow">Care. Connected.</p>
         <h1 style={{ fontSize: 36 }}>Your family&apos;s health history, never lost again.</h1>
         <p>Every record, every country, every family member, in one place. Ready for any doctor in seconds.</p>
         <Link className="btn light full" href={user ? "/app" : "/login"}>{user ? "Open my family" : "Get started"}</Link>

@@ -5,5 +5,5 @@
   </defs>
   <ellipse cx="24" cy="30" rx="12" ry="22" transform="rotate(-42 24 30)" fill="#2E7D6B"/>
   <ellipse cx="40" cy="30" rx="12" ry="22" transform="rotate(42 40 30)" fill="#1F4D42"/>
-  <ellipse cx="24" cy="30" rx="12" ry="22" transform="rotate(-42 24 30)" fill="#A7B7FF" clip-path="url(#right)"/>
+  <ellipse cx="24" cy="30" rx="12" ry="22" transform="rotate(-42 24 30)" fill="#A4B7FF" clip-path="url(#right)"/>
 </svg>

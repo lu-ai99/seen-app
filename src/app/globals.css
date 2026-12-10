@@ -10,11 +10,13 @@
   --sage: #2e7d6b;         /* primary: buttons, links, icon (4.7:1) */
   --sage-soft: #e6f0ec;    /* cards, chips (text on it uses Forest) */
   --forest: #1f4d42;       /* deep primary: hero, dark panels (9.1:1). Confirm exact hex from the banner */
-  --lavender: #a7b7ff;     /* decoration only, never text */
+  --lavender: #a4b7ff;     /* decoration only, never text */
   --lavender-soft: #eef1ff;
-  --apricot: #e8916a;      /* warm accent for care moments, decoration only */
-  --apricot-soft: #fbe9df;
-  --apricot-ink: #9a4a2a;  /* text on apricot-soft (5.3:1) */
+  --olive: #6b8f71;        /* large soft shapes only, never text or beside sage as meaning */
+  --olive-soft: #e9efe9;
+  /* alerts use a muted warm tone, not a brand accent */
+  --alert-bg: #fbece6;
+  --alert-ink: #9a4a2a;    /* 5.3:1 */
   --sand: #f2eee7;
   --danger: #b3412b;
   --bg: var(--cream);
@@ -23,7 +25,8 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--charcoal); }
 body {
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Brand fonts: Plus Jakarta Sans (Latin) with Noto Sans Arabic for Arabic characters */
+  font-family: "Plus Jakarta Sans Variable", "Noto Sans Arabic", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 a { color: inherit; text-decoration: none; }
@@ -36,6 +39,7 @@ h3 { font-size: 15px; }
 .topbar { display: flex; align-items: center; justify-content: space-between; padding: 20px 0; }
 .wordmark { font-weight: 600; letter-spacing: 6px; color: var(--forest); font-size: 20px; display: inline-flex; align-items: center; gap: 10px; }
 .wordmark img { width: 26px; height: 26px; }
+.wordmark .ar { font-family: "Noto Sans Arabic", sans-serif; letter-spacing: 0; font-weight: 600; font-size: 19px; padding-left: 10px; border-left: 1px solid var(--line); }
 .muted { color: var(--muted); }
 .small { font-size: 13px; line-height: 1.6; }
 .tiny { font-size: 11px; line-height: 1.6; }
@@ -62,7 +66,7 @@ label.field > span { display: block; font-size: 12px; color: var(--muted); margi
 input, select, textarea { width: 100%; font: inherit; font-size: 14px; color: var(--charcoal); background: #fff;
   border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; }
 textarea { min-height: 80px; resize: vertical; }
-input:focus, select:focus, textarea:focus { outline: 2px solid var(--apricot); outline-offset: 1px; }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--sage); outline-offset: 1px; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 details > summary { cursor: pointer; list-style: none; }
 details > summary::-webkit-details-marker { display: none; }
@@ -71,7 +75,7 @@ details > summary::-webkit-details-marker { display: none; }
   display: flex; align-items: center; justify-content: center; font-weight: 700; flex-shrink: 0; }
 .chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 20px; font-size: 11px;
   font-weight: 600; background: var(--sage-soft); color: var(--forest); }
-.chip.warm { background: var(--apricot-soft); color: var(--apricot-ink); }
+
 .filters { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
 .filters a { padding: 7px 12px; border-radius: 20px; border: 1px solid var(--line); font-size: 12px; white-space: nowrap; background: #fff; }
 .filters a.on { background: var(--sage); color: #fff; border-color: var(--sage); }
@@ -81,7 +85,7 @@ details > summary::-webkit-details-marker { display: none; }
 .timeline .item::before { content: ""; position: absolute; left: -25px; top: 18px; width: 10px; height: 10px; border-radius: 50%; background: var(--sage); }
 
 .note { display: flex; gap: 8px; font-size: 12px; color: var(--muted); line-height: 1.6; }
-.alert { padding: 12px 14px; border-radius: 12px; background: var(--apricot-soft); color: var(--apricot-ink); font-size: 13px; }
+.alert { padding: 12px 14px; border-radius: 12px; background: var(--alert-bg); color: var(--alert-ink); font-size: 13px; }
 .success { padding: 12px 14px; border-radius: 12px; background: var(--sage-soft); color: var(--forest); font-size: 13px; }
 
 .bottomnav { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid var(--line); }
@@ -102,10 +106,14 @@ details > summary::-webkit-details-marker { display: none; }
 }
 
 /* Brand hero (Forest panel with cream type) */
-.hero { background: var(--forest); color: var(--cream); border-radius: 20px; padding: 32px 24px; position: relative; overflow: hidden; }
+.hero { padding-bottom: 44px !important; background: var(--forest); color: var(--cream); border-radius: 20px; padding: 32px 24px; position: relative; overflow: hidden; }
 .hero .eyebrow { color: var(--lavender); }
 .hero h1 { color: var(--cream); }
 .hero p { color: #d9e4df; }
-.hero::after { content: ""; position: absolute; right: -60px; bottom: -60px; width: 200px; height: 200px; border: 1px solid rgba(250,249,246,.25); border-radius: 50%; }
+.hero > * { position: relative; z-index: 1; }
+.hero::before { content: ""; position: absolute; right: -110px; bottom: -150px; width: 230px; height: 230px; border-radius: 50%; background: var(--olive); opacity: .35; }
+.hero::after { content: ""; position: absolute; right: 10px; bottom: -170px; width: 200px; height: 200px; border-radius: 50%; background: var(--lavender); opacity: .22; }
 .btn.light { background: var(--cream); color: var(--forest); }
-.care { border-left: 3px solid var(--apricot); }
+.care { position: relative; overflow: hidden; isolation: isolate; }
+.care::after { content: ""; position: absolute; right: -55px; top: -55px; width: 100px; height: 100px; border-radius: 50%; background: var(--olive-soft); z-index: -1; }
+.care > * { position: relative; }

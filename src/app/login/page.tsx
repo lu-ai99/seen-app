@@ -5,7 +5,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const { sent, error } = await searchParams;
   return (
     <main className="shell">
-      <div className="topbar"><Link className="wordmark" href="/"><img src="/seen-mark.svg" alt="" />SEEN</Link></div>
+      <div className="topbar"><Link className="wordmark" href="/"><img src="/seen-mark.svg" alt="" />SEEN<span className="ar" lang="ar" dir="rtl">سين</span></Link></div>
       <section className="section stack">
         <h1>Sign in</h1>
         <p className="muted small">We&apos;ll email you a secure sign-in link. No password needed.</p>

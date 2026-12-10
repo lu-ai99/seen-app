@@ -3,5 +3,5 @@
   <defs><clipPath id="r"><ellipse cx="40" cy="31" rx="11" ry="20" transform="rotate(42 40 31)"/></clipPath></defs>
   <ellipse cx="24" cy="31" rx="11" ry="20" transform="rotate(-42 24 31)" fill="#2E7D6B"/>
   <ellipse cx="40" cy="31" rx="11" ry="20" transform="rotate(42 40 31)" fill="#1F4D42"/>
-  <ellipse cx="24" cy="31" rx="11" ry="20" transform="rotate(-42 24 31)" fill="#A7B7FF" clip-path="url(#r)"/>
+  <ellipse cx="24" cy="31" rx="11" ry="20" transform="rotate(-42 24 31)" fill="#A4B7FF" clip-path="url(#r)"/>
 </svg>

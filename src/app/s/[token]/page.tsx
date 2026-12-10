@@ -10,7 +10,7 @@ export default async function SharedSummary({ params }: { params: Promise<{ toke
 
   return (
     <main className="shell">
-      <div className="topbar"><span className="wordmark"><img src="/seen-mark.svg" alt="" />SEEN</span><span className="tiny muted">Shared by the patient&apos;s family</span></div>
+      <div className="topbar"><span className="wordmark"><img src="/seen-mark.svg" alt="" />SEEN<span className="ar" lang="ar" dir="rtl">سين</span></span><span className="tiny muted">Shared by the patient&apos;s family</span></div>
       {data ? (
         <>
           <p className="tiny muted" style={{ marginBottom: 12 }}>This link expires {new Date((data as { expires_at: string }).expires_at).toUTCString()}.</p>
