@@ -35,7 +35,7 @@ export default async function FamilyHome() {
 
       {canEdit && (
         <details className="section card">
-          <summary className="row" style={{ fontWeight: 600, color: "var(--teal)" }}><Plus size={18} />Add a family member</summary>
+          <summary className="row" style={{ fontWeight: 600, color: "var(--sage)" }}><Plus size={18} />Add a family member</summary>
           <form action={addPerson} className="stack" style={{ marginTop: 14 }}>
             <label className="field"><span>Full name</span><input name="full_name" required /></label>
             <div className="grid2">

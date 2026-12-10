@@ -1,10 +1,11 @@
+import Link from "next/link";
 import { sendMagicLink } from "./actions";
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ sent?: string; error?: string }> }) {
   const { sent, error } = await searchParams;
   return (
     <main className="shell">
-      <div className="topbar"><a className="wordmark" href="/">SEEN</a></div>
+      <div className="topbar"><Link className="wordmark" href="/"><img src="/seen-mark.svg" alt="" />SEEN</Link></div>
       <section className="section stack">
         <h1>Sign in</h1>
         <p className="muted small">We&apos;ll email you a secure sign-in link. No password needed.</p>

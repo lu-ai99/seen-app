@@ -35,7 +35,7 @@ export default async function PersonPage({
     data?.forEach((s) => { if (s.path && s.signedUrl) signed[s.path] = s.signedUrl; });
   }
 
-  const RemoveBtn = ({ table, itemId }: { table: string; itemId: string }) =>
+  const removeBtn = (table: string, itemId: string) =>
     canEdit ? (
       <form action={removeItem}>
         <input type="hidden" name="table" value={table} /><input type="hidden" name="id" value={itemId} />
@@ -69,12 +69,12 @@ export default async function PersonPage({
                 <strong>{m.local_name}</strong>{m.strength && ` ${m.strength}`}{m.country && <span className="muted"> · {m.country}</span>}
                 {m.generic_name && <div className="tiny muted">Generic: {m.generic_name} (confirm with your pharmacist)</div>}
               </div>
-              <RemoveBtn table="medications" itemId={m.id} />
+              {removeBtn("medications", m.id)}
             </div>
           ))}
           {!meds?.length && <p className="tiny muted">None added.</p>}
           {canEdit && (
-            <details><summary className="small" style={{ color: "var(--teal)" }}>+ Add medicine</summary>
+            <details><summary className="small" style={{ color: "var(--sage)" }}>+ Add medicine</summary>
               <form action={addMedication} className="stack" style={{ marginTop: 10 }}>
                 <input type="hidden" name="person_id" value={id} />
                 <div className="grid2">
@@ -92,11 +92,11 @@ export default async function PersonPage({
         <div className="card stack">
           <h3>Conditions</h3>
           {(conditions ?? []).map((c) => (
-            <div key={c.id} className="row between small"><span>{c.name}{c.since && <span className="muted"> · since {c.since}</span>}</span><RemoveBtn table="conditions" itemId={c.id} /></div>
+            <div key={c.id} className="row between small"><span>{c.name}{c.since && <span className="muted"> · since {c.since}</span>}</span>{removeBtn("conditions", c.id)}</div>
           ))}
           {!conditions?.length && <p className="tiny muted">None added.</p>}
           {canEdit && (
-            <details><summary className="small" style={{ color: "var(--teal)" }}>+ Add condition</summary>
+            <details><summary className="small" style={{ color: "var(--sage)" }}>+ Add condition</summary>
               <form action={addCondition} className="grid2" style={{ marginTop: 10 }}>
                 <input type="hidden" name="person_id" value={id} />
                 <input name="name" placeholder="e.g. Asthma" required />
@@ -110,11 +110,11 @@ export default async function PersonPage({
         <div className="card stack">
           <h3>Allergies</h3>
           {(allergies ?? []).map((a) => (
-            <div key={a.id} className="row between small"><span>{a.substance}{a.reaction && <span className="muted"> · {a.reaction}</span>}</span><RemoveBtn table="allergies" itemId={a.id} /></div>
+            <div key={a.id} className="row between small"><span>{a.substance}{a.reaction && <span className="muted"> · {a.reaction}</span>}</span>{removeBtn("allergies", a.id)}</div>
           ))}
           {!allergies?.length && <p className="tiny muted">None added.</p>}
           {canEdit && (
-            <details><summary className="small" style={{ color: "var(--teal)" }}>+ Add allergy</summary>
+            <details><summary className="small" style={{ color: "var(--sage)" }}>+ Add allergy</summary>
               <form action={addAllergy} className="grid2" style={{ marginTop: 10 }}>
                 <input type="hidden" name="person_id" value={id} />
                 <input name="substance" placeholder="e.g. Penicillin" required />
@@ -129,7 +129,7 @@ export default async function PersonPage({
       {/* Add a record */}
       {canEdit && (
         <details className="section card">
-          <summary className="row" style={{ fontWeight: 600, color: "var(--teal)" }}><Plus size={18} />Add a record</summary>
+          <summary className="row" style={{ fontWeight: 600, color: "var(--sage)" }}><Plus size={18} />Add a record</summary>
           <form action={addRecord} className="stack" style={{ marginTop: 14 }}>
             <input type="hidden" name="person_id" value={id} />
             <div className="grid2">
@@ -172,7 +172,7 @@ export default async function PersonPage({
               <p className="tiny muted" style={{ marginTop: 6 }}>{[r.provider, r.country, r.original_language && `Original in ${r.original_language}`].filter(Boolean).join(" · ")}</p>
               <div className="row between" style={{ marginTop: 6 }}>
                 {r.file_path && signed[r.file_path] ? (
-                  <a href={signed[r.file_path]} target="_blank" rel="noreferrer" className="small" style={{ color: "var(--teal)" }}><Paperclip size={13} /> Original document</a>
+                  <a href={signed[r.file_path]} target="_blank" rel="noreferrer" className="small" style={{ color: "var(--sage)" }}><Paperclip size={13} /> Original document</a>
                 ) : <span />}
                 {canEdit && (
                   <form action={deleteRecord}>

@@ -6,7 +6,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     <>
       <main className="shell">
         <div className="topbar">
-          <Link className="wordmark" href="/app">SEEN</Link>
+          <Link className="wordmark" href="/app"><img src="/seen-mark.svg" alt="" />SEEN</Link>
           <form action="/auth/signout" method="post"><button className="btn ghost small" type="submit"><LogOut size={16} />Sign out</button></form>
         </div>
         {children}

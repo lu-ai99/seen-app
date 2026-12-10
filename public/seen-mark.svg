@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="SEEN">
+  <!-- Flat version of the two-shape heart: two leaves joined by care -->
+  <defs>
+    <clipPath id="right"><ellipse cx="40" cy="30" rx="12" ry="22" transform="rotate(42 40 30)"/></clipPath>
+  </defs>
+  <ellipse cx="24" cy="30" rx="12" ry="22" transform="rotate(-42 24 30)" fill="#2E7D6B"/>
+  <ellipse cx="40" cy="30" rx="12" ry="22" transform="rotate(42 40 30)" fill="#1F4D42"/>
+  <ellipse cx="24" cy="30" rx="12" ry="22" transform="rotate(-42 24 30)" fill="#A7B7FF" clip-path="url(#right)"/>
+</svg>

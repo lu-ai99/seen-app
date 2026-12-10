@@ -1,13 +1,16 @@
 import { requireFamily } from "@/lib/family";
 import { revokeShareLink } from "../actions";
 
+function isFuture(iso: string) {
+  return new Date(iso).getTime() > Date.now();
+}
+
 export default async function FamilySharing() {
   const { supabase, familyId, role, user } = await requireFamily();
   const [{ data: members }, { data: links }] = await Promise.all([
     supabase.from("family_memberships").select("user_id, role, is_next_keeper").eq("family_id", familyId),
     supabase.from("share_links").select("id, expires_at, revoked, created_at, people(full_name)").eq("family_id", familyId).order("created_at", { ascending: false }).limit(20),
   ]);
-  const now = Date.now();
 
   return (
     <>
@@ -28,7 +31,7 @@ export default async function FamilySharing() {
       <section className="section card stack">
         <h3>Doctor links</h3>
         {(links ?? []).map((l) => {
-          const active = !l.revoked && new Date(l.expires_at).getTime() > now;
+          const active = !l.revoked && isFuture(l.expires_at);
           const person = l.people as unknown as { full_name: string } | null;
           return (
             <div key={l.id} className="row between small">

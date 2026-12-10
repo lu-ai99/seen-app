@@ -9,13 +9,15 @@ export type SummaryData = {
 
 const label: Record<string, string> = { lab: "Lab", visit: "Visit", prescription: "Prescription", vaccine: "Vaccine", surgery: "Surgery", imaging: "Imaging", other: "Other" };
 
+function List({ items, render }: { items: Item[]; render: (i: Item) => React.ReactNode }) {
+  return items.length ? <ul>{items.map((i, k) => <li key={k}>{render(i)}</li>)}</ul> : <p className="muted">None recorded in the family&apos;s documents.</p>;
+}
+
 export function Summary({ data, preparedOn }: { data: SummaryData; preparedOn: string }) {
   const countries = Array.from(new Set(data.records.map((r) => r.country).filter(Boolean)));
   const recent = data.records.filter((r) => r.type === "lab" || r.type === "visit" || r.type === "imaging").slice(0, 6);
   const surgeries = data.records.filter((r) => r.type === "surgery");
   const vaccines = data.records.filter((r) => r.type === "vaccine");
-  const List = ({ items, render }: { items: Item[]; render: (i: Item) => React.ReactNode }) =>
-    items.length ? <ul>{items.map((i, k) => <li key={k}>{render(i)}</li>)}</ul> : <p className="muted">None recorded in the family&apos;s documents.</p>;
 
   return (
     <div className="sheet">
