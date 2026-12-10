@@ -2,7 +2,7 @@
 -- Every table is protected by row-level security (RLS):
 -- a signed-in user can only read or change data of families they belong to.
 
-create extension if not exists pgcrypto;
+create extension if not exists pgcrypto with schema extensions;
 
 -- ---------- Types ----------
 create type public.family_role as enum ('keeper', 'editor', 'viewer');
@@ -87,7 +87,7 @@ create table public.share_links (
   id uuid primary key default gen_random_uuid(),
   family_id uuid not null references public.families(id) on delete cascade,
   person_id uuid not null references public.people(id) on delete cascade,
-  token text not null unique default encode(gen_random_bytes(24), 'hex'),
+  token text not null unique default encode(extensions.gen_random_bytes(24), 'hex'),
   expires_at timestamptz not null default now() + interval '48 hours',
   revoked boolean not null default false,
   created_by uuid references auth.users(id) on delete set null,
@@ -205,6 +205,7 @@ create policy "editors revoke share links" on public.share_links for update usin
 
 create policy "users read own consents" on public.consents for select using (user_id = auth.uid());
 create policy "users add own consents" on public.consents for insert with check (user_id = auth.uid());
+create policy "users update own consents" on public.consents for update using (user_id = auth.uid()) with check (user_id = auth.uid());
 
 -- ---------- Private storage for original documents ----------
 insert into storage.buckets (id, name, public) values ('records', 'records', false)
