@@ -33,7 +33,7 @@ export function Summary({ data, preparedOn }: { data: SummaryData; preparedOn: s
       <div className="block"><h4>Current medicines</h4><List items={data.medications} render={(m) => <>{m.local_name}{m.strength && ` ${m.strength}`}{m.generic_name && ` (generic: ${m.generic_name})`}{m.country && ` · ${m.country}`}</>} />
         {data.medications.some((m) => m.generic_name) && <p className="tiny muted">Generic names matched by the family; confirm with a pharmacist.</p>}</div>
       <div className="block"><h4>Allergies</h4><List items={data.allergies} render={(a) => <>{a.substance}{a.reaction && ` (${a.reaction})`}</>} /></div>
-      <div className="block"><h4>Recent results and visits</h4><List items={recent} render={(r) => <><strong>{r.record_date ?? "Undated"}</strong> · {label[r.type ?? "other"]}: {r.title}{r.notes && ` — ${r.notes}`}{r.country && ` (${r.country})`}</>} /></div>
+      <div className="block"><h4>Recent results and visits</h4><List items={recent} render={(r) => <><strong>{r.record_date ?? "Undated"}</strong> · {label[r.type ?? "other"]}{r.specialty ? ` (${r.specialty})` : ""}: {r.title}{r.notes && ` — ${r.notes}`}{r.country && ` (${r.country})`}</>} /></div>
       <div className="block"><h4>Past surgeries</h4><List items={surgeries} render={(r) => <>{r.title} · {r.record_date ?? "undated"}{r.country && ` (${r.country})`}</>} /></div>
       <div className="block"><h4>Vaccines</h4><List items={vaccines} render={(r) => <>{r.title} · {r.record_date ?? "undated"}{r.country && ` (${r.country})`}</>} /></div>
       <p className="tiny muted" style={{ marginTop: 12 }}>

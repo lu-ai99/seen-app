@@ -1,18 +1,19 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { FileText, Paperclip, Trash2, Plus } from "lucide-react";
+import { FileText, Paperclip, Trash2, Plus, ShieldAlert, Ruler } from "lucide-react";
 import { requireFamily, RECORD_TYPES, typeLabel, initials } from "@/lib/family";
-import { addRecord, deleteRecord, addMedication, addCondition, addAllergy, removeItem } from "../../actions";
+import { SPECIALTY_GROUPS, ageInYears, ageLabel, pregnancyProgress } from "@/lib/constants";
+import { addRecord, deleteRecord, addMedication, addCondition, addAllergy, removeItem, startPregnancy, addGrowth } from "../../actions";
 
 export default async function PersonPage({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ type?: string; saved?: string; error?: string }>;
+  searchParams: Promise<{ type?: string; specialty?: string; country?: string; saved?: string; error?: string }>;
 }) {
   const { id } = await params;
-  const { type = "all", saved, error } = await searchParams;
+  const { type = "all", specialty, country, saved, error } = await searchParams;
   const { supabase, canEdit } = await requireFamily();
 
   const { data: person } = await supabase.from("people").select("*").eq("id", id).maybeSingle();
@@ -20,12 +21,32 @@ export default async function PersonPage({
 
   let q = supabase.from("records").select("*").eq("person_id", id).order("record_date", { ascending: false, nullsFirst: false });
   if (type !== "all") q = q.eq("type", type);
-  const [{ data: records }, { data: meds }, { data: conditions }, { data: allergies }] = await Promise.all([
+  if (specialty) q = q.eq("specialty", specialty);
+  if (country) q = q.eq("country", country);
+  const [{ data: records }, { data: meds }, { data: conditions }, { data: allergies }, { data: allRecs }, { data: doctors }, { data: pregnancies }, { data: growth }] = await Promise.all([
     q,
     supabase.from("medications").select("*").eq("person_id", id).order("created_at"),
     supabase.from("conditions").select("*").eq("person_id", id).order("created_at"),
     supabase.from("allergies").select("*").eq("person_id", id).order("created_at"),
+    supabase.from("records").select("specialty, country").eq("person_id", id),
+    supabase.from("doctors").select("id, name, specialty").order("name"),
+    supabase.from("pregnancies").select("id, due_date").eq("person_id", id).eq("status", "active"),
+    supabase.from("growth_measurements").select("*").eq("person_id", id).order("measured_on", { ascending: false }),
   ]);
+  const usedSpecialties = Array.from(new Set((allRecs ?? []).map((r) => r.specialty).filter(Boolean))) as string[];
+  const usedCountries = Array.from(new Set((allRecs ?? []).map((r) => r.country).filter(Boolean))) as string[];
+  const age = ageInYears(person.birth_date);
+  const isChild = age !== null && age < 18;
+  const activePregnancy = (pregnancies ?? [])[0];
+  const filterHref = (k: string, v?: string) => {
+    const sp = new URLSearchParams();
+    if (type !== "all") sp.set("type", type);
+    if (specialty && k !== "specialty") sp.set("specialty", specialty);
+    if (country && k !== "country") sp.set("country", country);
+    if (v) sp.set(k, v);
+    const qs = sp.toString();
+    return `/app/person/${id}${qs ? "?" + qs : ""}`;
+  };
 
   // Short-lived signed links so original documents stay private
   const files = (records ?? []).filter((r) => r.file_path).map((r) => r.file_path as string);
@@ -46,15 +67,71 @@ export default async function PersonPage({
 
   return (
     <>
-      <Link href="/app" className="small muted">← Family</Link>
+      <Link href="/app" className="small muted">← Home</Link>
       <section className="row" style={{ marginTop: 14 }}>
         <span className="avatar">{initials(person.full_name)}</span>
         <div style={{ flex: 1 }}>
           <h1 style={{ fontSize: 24 }}>{person.full_name}</h1>
-          <p className="tiny muted">{[person.relationship, person.birth_date && `Born ${person.birth_date}`, person.home_country].filter(Boolean).join(" · ")}</p>
+          <p className="tiny muted">{[person.relationship, ageLabel(person.birth_date), person.home_country, person.blood_type && `Blood ${person.blood_type}`].filter(Boolean).join(" · ")}</p>
         </div>
       </section>
-      <Link href={`/app/person/${id}/summary`} className="btn full section"><FileText size={18} />Prepare for doctor visit</Link>
+      <div className="row section">
+        <Link href={`/app/person/${id}/summary`} className="btn" style={{ flex: 1 }}><FileText size={18} />Doctor summary</Link>
+        <Link href={`/app/person/${id}/emergency`} className="btn secondary" style={{ flex: 1 }}><ShieldAlert size={18} color="var(--danger)" />Emergency card</Link>
+      </div>
+
+      {/* Pregnancy */}
+      <div id="pregnancy">
+        {activePregnancy ? (() => {
+          const { week, trimester, daysLeft } = pregnancyProgress(activePregnancy.due_date);
+          return (
+            <Link href={`/app/person/${id}/pregnancy?id=${activePregnancy.id}`} className="card module-card section" style={{ display: "block" }}>
+              <span className="eyebrow">🤰 Pregnancy</span>
+              <h3 style={{ marginTop: 6 }}>Week {week} · Trimester {trimester} · {daysLeft > 0 ? `${daysLeft} days to go` : "due date reached"}</h3>
+              <div className="progress" style={{ marginTop: 8 }}><span style={{ width: `${Math.min(100, (week / 40) * 100)}%` }} /></div>
+            </Link>
+          );
+        })() : canEdit && person.sex !== "male" && !isChild ? (
+          <details className="card section">
+            <summary className="small" style={{ color: "var(--sage)", fontWeight: 600 }}>🤰 Start a pregnancy tracker</summary>
+            <form action={startPregnancy} className="row" style={{ marginTop: 10 }}>
+              <input type="hidden" name="person_id" value={id} />
+              <label className="field" style={{ flex: 1 }}><span>Due date</span><input type="date" name="due_date" required /></label>
+              <button className="btn" style={{ alignSelf: "flex-end" }}>Start</button>
+            </form>
+          </details>
+        ) : null}
+      </div>
+
+      {/* Growth (children) */}
+      {isChild && (
+        <section id="growth" className="card section stack">
+          <h3 className="row"><Ruler size={18} /> Growth</h3>
+          {(growth ?? []).length ? (
+            <table className="small" style={{ width: "100%", borderCollapse: "collapse" }}>
+              <thead><tr className="tiny muted" style={{ textAlign: "left" }}><th>Date</th><th>Weight (kg)</th><th>Height (cm)</th><th>Head (cm)</th></tr></thead>
+              <tbody>{(growth ?? []).map((g) => (
+                <tr key={g.id} style={{ borderTop: "1px solid var(--line)" }}><td style={{ padding: "6px 0" }}>{g.measured_on}</td><td>{g.weight_kg ?? "–"}</td><td>{g.height_cm ?? "–"}</td><td>{g.head_cm ?? "–"}</td></tr>
+              ))}</tbody>
+            </table>
+          ) : <p className="tiny muted">No measurements yet.</p>}
+          {canEdit && (
+            <details><summary className="small" style={{ color: "var(--sage)" }}>+ Add measurement</summary>
+              <form action={addGrowth} className="stack" style={{ marginTop: 10 }}>
+                <input type="hidden" name="person_id" value={id} />
+                <div className="grid2">
+                  <label className="field"><span>Date</span><input type="date" name="measured_on" required /></label>
+                  <label className="field"><span>Weight (kg)</span><input name="weight_kg" inputMode="decimal" /></label>
+                  <label className="field"><span>Height (cm)</span><input name="height_cm" inputMode="decimal" /></label>
+                  <label className="field"><span>Head (cm)</span><input name="head_cm" inputMode="decimal" /></label>
+                </div>
+                <button className="btn secondary">Save measurement</button>
+              </form>
+            </details>
+          )}
+          <p className="tiny muted">Vaccines and check-ups go in the timeline below (type: Vaccine / Doctor visit).</p>
+        </section>
+      )}
 
       {saved && <p className="success section">Record saved.</p>}
       {error && <p className="alert section">{error}</p>}
@@ -128,7 +205,7 @@ export default async function PersonPage({
 
       {/* Add a record */}
       {canEdit && (
-        <details className="section card">
+        <details id="add" className="section card">
           <summary className="row" style={{ fontWeight: 600, color: "var(--sage)" }}><Plus size={18} />Add a record</summary>
           <form action={addRecord} className="stack" style={{ marginTop: 14 }}>
             <input type="hidden" name="person_id" value={id} />
@@ -143,6 +220,20 @@ export default async function PersonPage({
               <label className="field"><span>Clinic, lab or doctor</span><input name="provider" /></label>
               <label className="field"><span>Country</span><input name="country" /></label>
             </div>
+            <div className="grid2">
+              <label className="field"><span>Specialty</span>
+                <select name="specialty" defaultValue="">
+                  <option value="">Not sure</option>
+                  {SPECIALTY_GROUPS.map((g) => <optgroup key={g.group} label={g.group}>{g.items.map((i) => <option key={i} value={i}>{i}</option>)}</optgroup>)}
+                </select>
+              </label>
+              <label className="field"><span>Doctor</span>
+                <select name="doctor_id" defaultValue="">
+                  <option value="">—</option>
+                  {(doctors ?? []).map((d) => <option key={d.id} value={d.id}>{d.name}{d.specialty ? ` · ${d.specialty}` : ""}</option>)}
+                </select>
+              </label>
+            </div>
             <label className="field"><span>Original language</span><input name="original_language" placeholder="e.g. Arabic" /></label>
             <label className="field"><span>Key details (results, doses, notes)</span><textarea name="notes" placeholder="e.g. HbA1c 7.8%, fasting glucose 142 mg/dL" /></label>
             <label className="field"><span>Photo or PDF of the original (optional, max 10 MB)</span><input type="file" name="file" accept="image/*,application/pdf" /></label>
@@ -155,16 +246,28 @@ export default async function PersonPage({
       <section className="section stack">
         <h2>Health timeline</h2>
         <div className="filters">
-          <Link href={`/app/person/${id}`} className={type === "all" ? "on" : ""}>All</Link>
+          <Link href={`/app/person/${id}`} className={type === "all" && !specialty && !country ? "on" : ""}>All</Link>
           {RECORD_TYPES.map((t) => (
             <Link key={t.value} href={`/app/person/${id}?type=${t.value}`} className={type === t.value ? "on" : ""}>{t.label}</Link>
           ))}
         </div>
+        {usedSpecialties.length > 0 && (
+          <div className="filters">
+            <Link href={filterHref("specialty")} className={!specialty ? "on" : ""}>All specialties</Link>
+            {usedSpecialties.map((sp) => <Link key={sp} href={filterHref("specialty", sp)} className={specialty === sp ? "on" : ""}>{sp}</Link>)}
+          </div>
+        )}
+        {usedCountries.length > 1 && (
+          <div className="filters">
+            <Link href={filterHref("country")} className={!country ? "on" : ""}>All countries</Link>
+            {usedCountries.map((c) => <Link key={c} href={filterHref("country", c)} className={country === c ? "on" : ""}>{c}</Link>)}
+          </div>
+        )}
         <div className="timeline">
           {(records ?? []).map((r) => (
             <div key={r.id} className="item card">
               <div className="row between">
-                <span className="chip">{typeLabel(r.type)}</span>
+                <span className="row" style={{ gap: 6 }}><span className="chip">{typeLabel(r.type)}</span>{r.specialty && <span className="chip" style={{ background: "var(--lavender-soft)" }}>{r.specialty}</span>}</span>
                 <span className="tiny muted">{r.record_date ?? "No date"}</span>
               </div>
               <h3 style={{ marginTop: 8 }}>{r.title}</h3>

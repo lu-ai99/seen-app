@@ -117,3 +117,17 @@ details > summary::-webkit-details-marker { display: none; }
 .care { position: relative; overflow: hidden; isolation: isolate; }
 .care::after { content: ""; position: absolute; right: -55px; top: -55px; width: 100px; height: 100px; border-radius: 50%; background: var(--olive-soft); z-index: -1; }
 .care > * { position: relative; }
+
+/* Onboarding choices */
+.choice { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; background: #fff; }
+.choice input { width: 18px; height: 18px; margin-top: 2px; flex-shrink: 0; }
+.choice:has(input:checked) { border-color: var(--sage); background: var(--sage-soft); }
+.tile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tile { display: flex; flex-direction: column; gap: 6px; padding: 16px; border-radius: 16px; background: #fff; border: 1px solid var(--line); }
+.tile .big { font-size: 22px; font-weight: 700; color: var(--forest); }
+.module-card { background: var(--sage-soft); border: 0; }
+.module-card.lav { background: var(--lavender-soft); }
+.progress { height: 8px; background: rgba(31,77,66,.12); border-radius: 8px; overflow: hidden; }
+.progress > span { display: block; height: 100%; background: var(--sage); border-radius: 8px; }
+.emergency-card { border: 2px solid var(--danger); border-radius: 16px; padding: 20px; background: #fff; }
+.emergency-card h4 { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--danger); margin: 12px 0 4px; }

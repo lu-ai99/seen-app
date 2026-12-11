@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Home, Users, LogOut } from "lucide-react";
+import { Home, Users, LogOut, Stethoscope, Settings } from "lucide-react";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -13,8 +13,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       </main>
       <div className="bottomnav no-print">
         <nav>
-          <Link href="/app"><Home size={20} />Family</Link>
-          <Link href="/app/family"><Users size={20} />Sharing</Link>
+          <Link href="/app"><Home size={20} />Home</Link>
+          <Link href="/app/doctors"><Stethoscope size={20} />Doctors</Link>
+          <Link href="/app/family"><Users size={20} />Family</Link>
+          <Link href="/app/settings"><Settings size={20} />Settings</Link>
         </nav>
       </div>
     </>

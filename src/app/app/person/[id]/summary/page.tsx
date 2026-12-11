@@ -20,7 +20,7 @@ export default async function SummaryPage({ params, searchParams }: {
     supabase.from("conditions").select("name, since").eq("person_id", id),
     supabase.from("allergies").select("substance, reaction").eq("person_id", id),
     supabase.from("medications").select("local_name, generic_name, strength, country").eq("person_id", id).eq("is_current", true),
-    supabase.from("records").select("type, title, record_date, country, provider, notes").eq("person_id", id).order("record_date", { ascending: false, nullsFirst: false }),
+    supabase.from("records").select("type, title, record_date, country, provider, notes, specialty").eq("person_id", id).order("record_date", { ascending: false, nullsFirst: false }),
   ]);
 
   const h = await headers();

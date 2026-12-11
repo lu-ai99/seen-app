@@ -35,6 +35,8 @@ export async function requireFamily() {
   if (!consent || !membership) redirect("/onboarding");
 
   const family = membership.families as unknown as { name: string } | null;
+  const { data: profile } = await supabase.from("profiles")
+    .select("display_name, account_mode, modules, care_countries").eq("user_id", user.id).maybeSingle();
   return {
     supabase,
     user,
@@ -42,5 +44,12 @@ export async function requireFamily() {
     familyName: family?.name ?? "My family",
     role: membership.role as "keeper" | "editor" | "viewer",
     canEdit: membership.role === "keeper" || membership.role === "editor",
+    isKeeper: membership.role === "keeper",
+    profile: {
+      displayName: (profile?.display_name as string | null) ?? null,
+      mode: ((profile?.account_mode as string) ?? "family") as "personal" | "family",
+      modules: ((profile?.modules as string[]) ?? []) as string[],
+      countries: ((profile?.care_countries as string[]) ?? []) as string[],
+    },
   };
 }

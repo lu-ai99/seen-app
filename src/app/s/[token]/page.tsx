@@ -1,7 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
 import { Summary, type SummaryData } from "@/components/Summary";
+import { EmergencyCard, type EmergencyData } from "@/components/EmergencyCard";
 
-export const metadata = { title: "SEEN · Shared doctor summary", robots: { index: false, follow: false } };
+export const metadata = { title: "SEEN · Shared health information", robots: { index: false, follow: false } };
 
 export default async function SharedSummary({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -14,7 +15,9 @@ export default async function SharedSummary({ params }: { params: Promise<{ toke
       {data ? (
         <>
           <p className="tiny muted" style={{ marginBottom: 12 }}>This link expires {new Date((data as { expires_at: string }).expires_at).toUTCString()}.</p>
-          <Summary data={data as SummaryData} preparedOn={new Date().toISOString().slice(0, 10)} />
+          {(data as { kind?: string }).kind === "emergency"
+            ? <EmergencyCard data={data as EmergencyData} />
+            : <Summary data={data as SummaryData} preparedOn={new Date().toISOString().slice(0, 10)} />}
         </>
       ) : (
         <div className="card section"><h2>This link has expired</h2><p className="muted small" style={{ marginTop: 6 }}>Ask the family to share a new link from SEEN.</p></div>
