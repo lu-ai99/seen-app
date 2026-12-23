@@ -2,10 +2,11 @@ import Link from "next/link";
 import { X } from "lucide-react";
 import { Back, Fact, Head, Message } from "@/components/ui";
 import { Submit } from "@/components/buttons";
-import { getPerson, requireFamily, saysMe } from "@/lib/family";
+import { getPerson, photoUrl, requireFamily, saysMe } from "@/lib/family";
 import { firstName } from "@/lib/names";
 import { BLOOD_TYPES, formatDate, todayIso } from "@/lib/constants";
-import { addAllergy, addCondition, addMedication, removeItem, updatePerson } from "../../../actions";
+import { ProfilePhoto } from "./ProfilePhoto";
+import { addAllergy, addCondition, addGrowth, addMedication, removeItem, updatePerson } from "../../../actions";
 
 export const metadata = { title: "Profile" };
 
@@ -37,7 +38,7 @@ export default async function Profile({ params, searchParams }: {
 }) {
   const { id } = await params;
   const { edit, saved, removed, error } = await searchParams;
-  const { supabase, canEdit } = await requireFamily();
+  const { supabase, familyId, canEdit } = await requireFamily();
   const { person: p, isMe } = await getPerson(id);
   const title = isMe ? "My profile" : `${firstName(p.full_name)}’s profile`;
 
@@ -73,20 +74,52 @@ export default async function Profile({ params, searchParams }: {
     );
   }
 
-  const [allergies, meds, conditions] = await Promise.all([
+  const [allergies, meds, conditions, sizes, photo] = await Promise.all([
     supabase.from("allergies").select("*").eq("person_id", id).order("created_at"),
     supabase.from("medications").select("*").eq("person_id", id).eq("is_current", true).order("created_at"),
     supabase.from("conditions").select("*").eq("person_id", id).order("created_at"),
+    supabase.from("growth_measurements").select("height_cm, weight_kg").eq("person_id", id).order("measured_on", { ascending: false }).order("created_at", { ascending: false }),
+    photoUrl(id),
   ]);
-  if (allergies.error || meds.error || conditions.error) throw new Error("Could not load the profile");
+  if (allergies.error || meds.error || conditions.error || sizes.error) throw new Error("Could not load the profile");
   const personId = <input type="hidden" name="person_id" value={id} />;
   const none = "Not recorded";
+  const height = sizes.data.find((m) => m.height_cm)?.height_cm;
+  const weight = sizes.data.find((m) => m.weight_kg)?.weight_kg;
 
   return (
     <>
       <Back href={isMe ? "/app/me" : `/app/person/${id}`} />
       <Head title={title} sub="Fill in what you know. The rest can wait." />
       <Message error={error} saved={saved ? "Saved." : removed && "Removed."} />
+
+      <ProfilePhoto key={photo ? "photo" : "none"} familyId={familyId} personId={id} name={p.full_name} url={photo} canEdit={canEdit} />
+
+      <section className="section">
+        <h2>About</h2>
+        <div className="tiles">
+          <Fact label="Date of birth" wide={false}>{p.birth_date ? formatDate(p.birth_date) : none}</Fact>
+          <Fact label="Country" wide={false}>{p.home_country ?? none}</Fact>
+          <Fact label="Height" wide={false}>{height ? `${height} cm` : none}</Fact>
+          <Fact label="Weight" wide={false}>{weight ? `${weight} kg` : none}</Fact>
+          <Fact label="Blood type" wide={false}>{p.blood_type ?? none}</Fact>
+          <Fact label="Sex" wide={false}>{p.sex === "female" ? "Female" : p.sex === "male" ? "Male" : none}</Fact>
+        </div>
+        {canEdit && (
+          <details><summary className="link">Add height or weight</summary>
+            <form action={addGrowth} className="stack">{personId}
+              <input type="hidden" name="from" value="profile" />
+              <div className="two">
+                <label className="field"><span>Height, cm</span><input name="height_cm" inputMode="decimal" /></label>
+                <label className="field"><span>Weight, kg</span><input name="weight_kg" inputMode="decimal" /></label>
+              </div>
+              <label className="field"><span>When?</span><input type="date" name="measured_on" max={todayIso()} defaultValue={todayIso()} /></label>
+              <Submit>Save</Submit>
+            </form>
+          </details>
+        )}
+        {(height || weight) && <Link className="link" href={`/app/person/${id}/growth`}>See every measurement</Link>}
+      </section>
 
       <Items title="Allergies" add="Add an allergy" table="allergies" personId={id} canEdit={canEdit} items={(allergies.data ?? []).map((a) => ({ id: a.id, text: a.substance, sub: a.reaction }))}>
         <form action={addAllergy} className="stack">{personId}
@@ -114,13 +147,8 @@ export default async function Profile({ params, searchParams }: {
       </Items>
 
       <section className="section">
-        <h2>About</h2>
-        <div className="tiles">
-          <Fact label="Name">{p.full_name}</Fact>
-          <Fact label="Date of birth" wide={false}>{p.birth_date ? formatDate(p.birth_date) : none}</Fact>
-          <Fact label="Country" wide={false}>{p.home_country ?? none}</Fact>
-          <Fact label="Blood type" wide={false}>{p.blood_type ?? none}</Fact>
-          <Fact label="Sex" wide={false}>{p.sex === "female" ? "Female" : p.sex === "male" ? "Male" : none}</Fact>
+        <h2>Useful to have</h2>
+        <div className="stack tight">
           <Fact label="Who to call in an emergency">{[p.emergency_contact_name, p.emergency_contact_phone].filter(Boolean).join("\n") || none}</Fact>
           {p.emergency_notes && <Fact label="Good to know in an emergency">{p.emergency_notes}</Fact>}
         </div>

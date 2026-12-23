@@ -25,7 +25,7 @@ export function DoctorPage({ data, preparedOn, pregnancyDue, includeMind = false
     .sort((a, b) => (a.record_date! < b.record_date! ? -1 : 1))[0];
   const past = records.filter((r) => !isPlanned({ type: r.type, record_date: r.record_date }));
   const of = (...types: string[]) => past.filter((r) => types.includes(r.type ?? "other"));
-  const { reason, question } = readVisitNotes(next?.notes);
+  const { reason, sideEffect, question, missing } = readVisitNotes(next?.notes);
   const results = of("lab", "imaging").slice(0, 6);
   const visits = of("visit").slice(0, 5);
   const conditions = [
@@ -67,8 +67,10 @@ export function DoctorPage({ data, preparedOn, pregnancyDue, includeMind = false
           </Fact>
         )}
         {vaccines.length > 0 && <Fact label="Vaccinations">{lines(vaccines.map(dated))}</Fact>}
+        {sideEffect && <Fact label="Side effect I noticed">{sideEffect}</Fact>}
         {reason && <Fact label="Reason for this visit">{reason}</Fact>}
         {question && <Fact label="My question" tone="lime">{question}</Fact>}
+        {missing && <Fact label="Missing">{missing}</Fact>}
       </div>
       <p className="small muted">Prepared from {firstName(data.person.full_name)}’s own records on {formatDate(preparedOn)}. Some records may have been left out. Not medical advice.</p>
     </>

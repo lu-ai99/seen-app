@@ -163,7 +163,9 @@ export async function saveVisit(formData: FormData) {
   const fields = {
     title: (doctor?.name ?? str(formData, "specialty") ?? "Doctor visit").slice(0, 200), record_date: when,
     doctor_id: doctor?.id ?? null, specialty: doctor?.specialty ?? str(formData, "specialty"),
-    notes: packVisitNotes(str(formData, "reason"), str(formData, "question")),
+    notes: packVisitNotes({
+      reason: str(formData, "reason"), sideEffect: str(formData, "side_effect"), question: str(formData, "question"), missing: str(formData, "missing"),
+    }),
   };
   const { data, error } = id
     ? await supabase.from("records").update(fields).eq("id", id).eq("person_id", personId).eq("type", "visit").select("id")
@@ -212,7 +214,7 @@ export async function addAllergy(formData: FormData) {
 
 export async function addGrowth(formData: FormData) {
   const id = need(formData, "person_id");
-  const page = `/app/person/${id}/growth`;
+  const page = `/app/person/${id}/${str(formData, "from") === "profile" ? "profile" : "growth"}`;
   const { supabase, familyId } = await requireEditor(page);
   await requirePerson(id, page);
   const weight_kg = decimal(formData, "weight_kg", 400), height_cm = decimal(formData, "height_cm", 260), head_cm = decimal(formData, "head_cm", 90);

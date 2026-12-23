@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Back, Fact, Head } from "@/components/ui";
 import { PrintButton } from "@/components/buttons";
 import { getPerson, requireFamily } from "@/lib/family";
+import { TripDetails } from "./TripDetails";
 import { formatDate, isMentalHealth, nameWithAge, todayIso } from "@/lib/constants";
 
 export const metadata = { title: "Take it with you" };
@@ -26,6 +27,7 @@ export default async function Travel({ params }: { params: Promise<{ id: string 
     <>
       <Back href={isMe ? "/app" : `/app/person/${id}`} />
       <Head title="Take it with you" sub={`${nameWithAge(p.full_name, p.birth_date)}. A health record for another country.`} />
+      <TripDetails />
       <div className="stack tight">
         <Fact label="Allergies" tone="midnight" big>{say(allergies.data.map((a) => a.substance + (a.reaction ? ` (${a.reaction})` : "")))}</Fact>
         <Fact label="Medicines" tone="tint">{say(meds.data.map((m) => [m.local_name, m.strength, m.generic_name && `also called ${m.generic_name}`].filter(Boolean).join(", ")))}</Fact>

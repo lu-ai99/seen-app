@@ -62,8 +62,13 @@ export default async function RecordPage({ params, searchParams }: {
       {/* eslint-disable-next-line @next/next/no-img-element -- private, short-lived link */}
       {signed && isImage && <a href={signed} target="_blank" rel="noreferrer"><img className="preview" src={signed} alt="The original paper" /></a>}
       <div className="stack tight">
-        {visit?.question ? (
-          <>{visit.reason && <Fact label="Reason for this visit">{visit.reason}</Fact>}<Fact label="My question" tone="lime">{visit.question}</Fact></>
+        {visit && (visit.sideEffect || visit.question || visit.missing) ? (
+          <>
+            {visit.reason && <Fact label="Reason for this visit">{visit.reason}</Fact>}
+            {visit.sideEffect && <Fact label="Side effect I noticed">{visit.sideEffect}</Fact>}
+            {visit.question && <Fact label="My question" tone="lime">{visit.question}</Fact>}
+            {visit.missing && <Fact label="Missing">{visit.missing}</Fact>}
+          </>
         ) : r.notes && <Fact label={r.type === "visit" ? "About this visit" : "What it says"} tone={r.type === "prescription" ? "tint" : "grey"}>{visit?.reason || r.notes}</Fact>}
         {(doctor || r.specialty) && <Fact label="Doctor">{[doctor?.name, specialtyName(doctor?.specialty ?? r.specialty)].filter(Boolean).join(", ")}</Fact>}
         {r.provider && <Fact label="Clinic or lab">{r.provider}</Fact>}

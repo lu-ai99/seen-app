@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Camera, CircleCheck, FileText, Files, Images } from "lucide-react";
+import { Camera, CircleCheck, FileText, Files, Images, X } from "lucide-react";
 import { Head, Point } from "@/components/ui";
 import { DoctorSelect, SpecialtySelect, TypeChips, type DoctorOption } from "@/components/fields";
 import { createClient } from "@/lib/supabase/client";
@@ -13,17 +13,9 @@ type Props = {
   familyId: string; personId: string; type?: string; pregnancyId?: string; doctors: DoctorOption[]; people: { id: string; name: string }[];
 };
 
-/** Choose one or more papers, then say what each one is before it is saved. */
-export function AddPapers({ familyId, personId, type, pregnancyId, doctors, people }: Props) {
-  const [queue, setQueue] = useState<(File | null)[]>([]);
-  const [saved, setSaved] = useState(0);
-  const [total, setTotal] = useState(0);
-  const [forWhom, setForWhom] = useState(personId);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+/** A small picture of the file, for as long as it is on screen. */
+function usePreview(file: File | null | undefined) {
   const [preview, setPreview] = useState<string | null>(null);
-  const file = queue[0];
-
   useEffect(() => {
     if (!file || !file.type.startsWith("image/")) return;
     const url = URL.createObjectURL(file);
@@ -31,13 +23,51 @@ export function AddPapers({ familyId, personId, type, pregnancyId, doctors, peop
     setPreview(url);
     return () => { URL.revokeObjectURL(url); setPreview(null); };
   }, [file]);
+  return preview;
+}
 
-  function choose(list: FileList | null) {
-    const files = Array.from(list ?? []);
+function Thumb({ file, number, onRemove }: { file: File; number: number; onRemove: () => void }) {
+  const preview = usePreview(file);
+  return (
+    <li className="thumb">
+      {/* eslint-disable-next-line @next/next/no-img-element -- a local preview of the chosen photo */}
+      {preview ? <img src={preview} alt={`Paper ${number}`} /> : <span><FileText aria-hidden />{file.name}</span>}
+      <button type="button" aria-label={`Leave out paper ${number}`} onClick={onRemove}><X aria-hidden /></button>
+    </li>
+  );
+}
+
+/** Gather one or more papers, then say what each one is before it is saved. */
+export function AddPapers({ familyId, personId, type, pregnancyId, doctors, people }: Props) {
+  const [picked, setPicked] = useState<{ id: string; file: File }[]>([]);
+  const [queue, setQueue] = useState<(File | null)[]>([]);
+  const [saved, setSaved] = useState(0);
+  const [total, setTotal] = useState(0);
+  const [forWhom, setForWhom] = useState(personId);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const file = queue[0];
+  const preview = usePreview(file);
+
+  function choose(input: HTMLInputElement) {
+    const files = Array.from(input.files ?? []);
+    input.value = ""; // so the same photo can be chosen again after it was left out
     if (!files.length) return;
     const good = files.filter((f) => f.size <= MAX && (f.type.startsWith("image/") || f.type === "application/pdf"));
     setError(good.length < files.length ? "Some files were left out. SEEN takes photos and PDFs up to 10 MB each." : "");
-    if (good.length) { setQueue(good); setTotal(good.length); setSaved(0); }
+    if (good.length) {
+      setPicked((p) => [...p, ...good.map((f) => ({ id: crypto.randomUUID(), file: f }))]);
+      setSaved(0);
+    }
+  }
+
+  function check(papers: (File | null)[]) {
+    setQueue(papers);
+    setTotal(papers.length);
+    setSaved(0);
+    setPicked([]);
+    setError("");
+    window.scrollTo(0, 0);
   }
 
   async function save(e: React.FormEvent<HTMLFormElement>) {
@@ -109,20 +139,30 @@ export function AddPapers({ familyId, personId, type, pregnancyId, doctors, peop
     <>
       <Head title="Add your papers" sub="Any order, any language." />
       {saved > 0 && <p className="message" role="status">{saved === 1 ? "1 paper saved." : `${saved} papers saved.`}</p>}
+      {picked.length > 0 && (
+        <section className="section" aria-live="polite">
+          <h2>{picked.length === 1 ? "1 paper added" : `${picked.length} papers added`}</h2>
+          <ul className="thumbs">
+            {picked.map((p, i) => <Thumb key={p.id} file={p.file} number={i + 1} onRemove={() => setPicked((all) => all.filter((x) => x.id !== p.id))} />)}
+          </ul>
+        </section>
+      )}
       {problem}
       <div className="stack tight">
-        <label className="camera teal"><Camera aria-hidden />Take a photo
-          <input type="file" accept="image/*" capture="environment" onChange={(e) => choose(e.target.files)} /></label>
+        <label className={`camera teal${picked.length ? " short" : ""}`}><Camera aria-hidden />{picked.length ? "Take another photo" : "Take photos"}
+          <input type="file" accept="image/*" capture="environment" onChange={(e) => choose(e.target)} /></label>
         <label className="library midnight">From my phone<Images aria-hidden />
-          <input type="file" accept="image/*,application/pdf" multiple onChange={(e) => choose(e.target.files)} /></label>
+          <input type="file" accept="image/*,application/pdf" multiple onChange={(e) => choose(e.target)} /></label>
       </div>
       <div className="stack">
         <Point icon={Files} title="Tests, scans, prescriptions">Vaccination cards and visits too</Point>
-        <Point icon={CircleCheck} title="You check each one">Before anything is saved</Point>
+        <Point icon={CircleCheck} title="You check before anything is saved">One paper at a time</Point>
       </div>
       <div className="stack push">
-        <button type="button" className="btn outline" onClick={() => { setQueue([null]); setTotal(1); setSaved(0); }}>I have no photo, let me type it</button>
-        {saved > 0 && <Link className="btn dark" href={pregnancyId ? `/app/person/${personId}/pregnancy?id=${pregnancyId}` : `/app/history?person=${forWhom}`}>That’s all</Link>}
+        {picked.length > 0
+          ? <button type="button" className="btn dark" onClick={() => check(picked.map((p) => p.file))}>That’s all</button>
+          : <button type="button" className="btn outline" onClick={() => check([null])}>I have no photo, let me type it</button>}
+        {saved > 0 && <Link className="btn dark" href={pregnancyId ? `/app/person/${personId}/pregnancy?id=${pregnancyId}` : `/app/history?person=${forWhom}`}>See my papers</Link>}
       </div>
     </>
   );

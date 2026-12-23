@@ -29,9 +29,12 @@ export default async function History({ searchParams }: { searchParams: Promise<
     return `/app/history${q.size ? `?${q}` : ""}`;
   };
 
+  const vaccines = kind?.value === "vaccine";
+  const word = vaccines ? "vaccinations" : "history";
+
   return (
     <>
-      <Head title={isMe ? "My history" : `${firstName(person.full_name)}’s history`} sub="Every record, newest first." />
+      <Head title={isMe ? `My ${word}` : `${firstName(person.full_name)}’s ${word}`} sub={vaccines ? "What was given, when and where." : "Every record, newest first."} />
       <Message saved={deleted && "Deleted."} />
       {people.length > 1 && <PersonChips people={people} me={me} current={person.id} path="/app/history" />}
       <nav className="chips" aria-label="Kind of record">
@@ -46,7 +49,8 @@ export default async function History({ searchParams }: { searchParams: Promise<
         {past.map((r) => <RecordRow key={r.id} record={r} />)}
         {!rows.length && <p className="note">{kind ? `No ${kind.plural.toLowerCase()} yet.` : "Nothing here yet. Start with any paper you have."}</p>}
       </section>
-      {canEdit && <AddLink href={`/app/add?person=${person.id}${kind ? `&type=${kind.value}` : ""}`}>Add a record</AddLink>}
+      {vaccines && <p className="note">SEEN keeps what was given. It does not say what is due. Ask the clinic.</p>}
+      {canEdit && <AddLink href={`/app/add?person=${person.id}${kind ? `&type=${kind.value}` : ""}`}>{vaccines ? "Add a vaccination" : "Add a record"}</AddLink>}
     </>
   );
 }

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Baby, BriefcaseMedical, CircleUser, FileText, Ruler, Share, Syringe } from "lucide-react";
+import { Baby, Backpack, BriefcaseMedical, CalendarPlus, CircleUser, FileText, Ruler, Share, Syringe } from "lucide-react";
 import { AddLink, Back, Fact, Head, Message, RecordRow, Tile } from "@/components/ui";
 import { getPerson, isChild, requireFamily, saysMe } from "@/lib/family";
 import { firstName } from "@/lib/names";
@@ -44,8 +44,10 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
         {active && <Tile href={`/app/person/${id}/pregnancy?id=${active.id}`} wide tone="lilac" icon={Baby} title="Pregnancy" sub={`${pregnancyProgress(active.due_date).weeksText}, due ${formatDate(active.due_date)}`} />}
         {child && <Tile href={`/app/person/${id}/growth`} tone="teal" icon={Ruler} title="Growth" sub={g ? [g.weight_kg && `${g.weight_kg} kg`, g.height_cm && `${g.height_cm} cm`].filter(Boolean).join(", ") : "Nothing yet"} />}
         <Tile href={`/app/history?person=${id}&type=vaccine`} tone="lime" icon={Syringe} title="Vaccines" sub={vaccines ? `${vaccines} kept` : "Nothing yet"} wide={!child} />
-        <Tile href={`/app/person/${id}/profile`} icon={CircleUser} title="Profile" sub="Details, allergies and medicines" />
+        <Tile href={`/app/person/${id}/profile`} icon={CircleUser} title="Profile" sub="Photo, details and allergies" />
         <Tile href={`/app/person/${id}/summary`} icon={FileText} title="Page for a doctor" sub="One clear page" />
+        {child && <Tile href={`/app/person/${id}/school`} tone="tint" icon={Backpack} title="Page for school" sub="Or for a nursery" wide={!canEdit} />}
+        {child && canEdit && <Tile href={`/app/visit?person=${id}`} icon={CalendarPlus} title="Prepare a visit" sub="Questions for the doctor" />}
         {canEdit && <Tile href={`/app/person/${id}/share`} wide tone="midnight" icon={Share} title="Share with a doctor" sub="One link, for as long as you choose" />}
       </div>
       <section>
@@ -57,7 +59,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
       {canEdit && (
         <div className="stack">
           <AddLink href={`/app/add?person=${id}`}>Add a paper for {name}</AddLink>
-          <Link className="btn outline" href={`/app/visit?person=${id}`}>Prepare a visit</Link>
+          {!child && <Link className="btn outline" href={`/app/visit?person=${id}`}>Prepare a visit</Link>}
           {!child && !active && person.sex !== "male" && <Link className="link" href={`/app/person/${id}/pregnancy/new`}>{name} is expecting a baby</Link>}
         </div>
       )}

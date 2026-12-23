@@ -121,24 +121,32 @@ export function nameWithAge(name: string, birth: string | null | undefined) {
 }
 
 // ---------- Visits being prepared ----------
-// A planned visit is a visit record with a future date. The two answers are kept in its notes.
+// A planned visit is a visit record with a future date. The answers are kept in its notes.
 
-const REASON = "Reason for this visit: ";
-const QUESTION = "My question: ";
+const VISIT_PARTS = [
+  ["reason", "Reason for this visit: "],
+  ["sideEffect", "Side effect I noticed: "],
+  ["question", "My question: "],
+  ["missing", "Missing: "],
+] as const;
 
-export function packVisitNotes(reason: string | null, question: string | null) {
-  return [reason && REASON + reason, question && QUESTION + question].filter(Boolean).join("\n\n") || null;
+export type VisitNotes = Record<(typeof VISIT_PARTS)[number][0], string>;
+
+export function packVisitNotes(answers: Partial<Record<keyof VisitNotes, string | null>>) {
+  return VISIT_PARTS.flatMap(([key, label]) => (answers[key] ? [label + answers[key]] : [])).join("\n\n") || null;
 }
 
-export function readVisitNotes(notes: string | null | undefined) {
-  let reason = notes ?? "", question = "";
-  const q = reason.startsWith(QUESTION) ? 0 : reason.indexOf("\n\n" + QUESTION);
-  if (q >= 0) {
-    question = reason.slice(reason.indexOf(QUESTION, q) + QUESTION.length);
-    reason = reason.slice(0, q);
-  }
-  if (reason.startsWith(REASON)) reason = reason.slice(REASON.length);
-  return { reason, question };
+/** Notes written without these labels are read as the reason. */
+export function readVisitNotes(notes: string | null | undefined): VisitNotes {
+  const text = notes ?? "";
+  const answers: VisitNotes = { reason: "", sideEffect: "", question: "", missing: "" };
+  const found = VISIT_PARTS.flatMap(([key, label]) => {
+    const at = text.startsWith(label) ? 0 : text.indexOf(`\n\n${label}`);
+    return at < 0 ? [] : [{ key, at, from: at + label.length + (at ? 2 : 0) }];
+  }).sort((a, b) => a.at - b.at);
+  if (!found.length || found[0].at > 0) answers.reason = text.slice(0, found[0]?.at);
+  found.forEach((f, i) => { answers[f.key] = text.slice(f.from, found[i + 1]?.at); });
+  return answers;
 }
 
 export function isPlanned(r: { type: string | null; record_date: string | null }, today = todayIso()) {

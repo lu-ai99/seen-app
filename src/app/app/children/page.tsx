@@ -19,7 +19,7 @@ export default async function Children({ searchParams }: { searchParams: Promise
       <div className="tiles">
         {youngest.map((c, i) => {
           const age = ageInYears(c.birth_date);
-          return <Tile key={c.id} href={`/app/person/${c.id}`} title={nameWithAge(c.full_name, c.birth_date)} sub={age === null ? "Growth and vaccinations" : age < 2 ? `Born ${formatDate(c.birth_date)}` : "Growth and vaccinations"}
+          return <Tile key={c.id} href={`/app/person/${c.id}`} title={nameWithAge(c.full_name, c.birth_date)} sub={age === null ? "Growth, vaccinations and school page" : age < 2 ? `Born ${formatDate(c.birth_date)}` : "Growth, vaccinations and school page"}
             icon={age === null || age < 2 ? Baby : age < 5 ? Ruler : Backpack} tone={TONES[i % TONES.length]} wide={youngest.length % 2 === 1 && i === 0} />;
         })}
       </div>

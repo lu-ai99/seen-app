@@ -22,7 +22,10 @@ export default function Example() {
         medications: [{ local_name: "Iron tablets", strength: "200 mg", generic_name: null, country: null }],
         conditions: [{ name: "Low iron", since: "2024" }],
         records: [
-          record("visit", "Gynaecologist", 22, packVisitNotes("First visit. I am tired and my periods are heavy.", "Do I need to repeat my blood test?")),
+          record("visit", "Gynaecologist", 22, packVisitNotes({
+            reason: "First visit. I am tired and my periods are heavy.", sideEffect: "Stomach pain after iron tablets",
+            question: "Do I need to repeat my blood test?", missing: "Ultrasound from 2024, not found",
+          })),
           record("lab", "Blood test", -21, "Haemoglobin 10.8 g/dL"),
           record("surgery", "Appendix removed", -2750),
         ],

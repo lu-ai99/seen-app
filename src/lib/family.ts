@@ -86,3 +86,13 @@ export async function siteOrigin() {
   const h = await headers();
   return process.env.NEXT_PUBLIC_SITE_URL || `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
 }
+
+/** A person's photo sits in the family's private storage, so the family can see it and nobody else. */
+export async function photoUrl(personId: string, seconds = 600) {
+  const { supabase, familyId } = await requireFamily();
+  const folder = `${familyId}/photos/${personId}`;
+  const bucket = supabase.storage.from("records");
+  const { data } = await bucket.list(folder, { limit: 1, sortBy: { column: "created_at", order: "desc" } });
+  if (!data?.length) return null;
+  return (await bucket.createSignedUrl(`${folder}/${data[0].name}`, seconds)).data?.signedUrl ?? null;
+}

@@ -27,7 +27,7 @@ export default async function Me({ searchParams }: { searchParams: Promise<{ err
       <Message error={error} />
       {me && (
         <>
-          <Tile href={`/app/person/${me.id}/profile`} wide tone="teal" icon={CircleUser} title="My profile" sub="Details, allergies and medicines" />
+          <Tile href={`/app/person/${me.id}/profile`} wide tone="teal" icon={CircleUser} title="My profile" sub="Photo, details, allergies and medicines" />
           <div className="stack tight">
             <Fact label="Allergies" tone="midnight">{text(allergies?.map((a) => a.substance))}</Fact>
             <Fact label="Conditions">{text(conditions?.map((c) => c.name + (c.since ? `, since ${c.since}` : "")))}</Fact>

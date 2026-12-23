@@ -10,7 +10,7 @@ const TONES: Tone[] = ["tint", "lime", "lilac", "teal"];
 function personTile(p: Person, i: number, wide: boolean) {
   const child = isChild(p);
   const age = ageInYears(p.birth_date);
-  const sub = child ? "Growth and vaccinations" : isParent(p) ? "Their own record, kept by your family" : (!saysMe(p) && p.relationship) || "Their own record";
+  const sub = child ? "Growth, vaccinations and school page" : isParent(p) ? "Their own record, kept by your family" : (!saysMe(p) && p.relationship) || "Their own record";
   const icon = child ? (age !== null && age >= 5 ? Backpack : Baby) : isParent(p) ? HandHeart : CircleUser;
   return <Tile key={p.id} href={`/app/person/${p.id}`} title={nameWithAge(p.full_name, p.birth_date)} sub={sub} icon={icon} tone={TONES[i % TONES.length]} wide={wide} />;
 }
@@ -114,7 +114,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
 
       <div className="tiles">
         {me && canEdit && <Tile href={`/app/person/${me.id}/share`} wide tone="midnight" icon={Share} title="Share with a doctor" sub="One link, for as long as you choose" />}
-        {me && <Tile href={`/app/person/${me.id}/profile`} icon={CircleUser} title="My profile" sub="Details, allergies and medicines" />}
+        {me && <Tile href={`/app/person/${me.id}/profile`} icon={CircleUser} title="My profile" sub="Photo, details and allergies" />}
         {me && <Tile href={`/app/person/${me.id}/travel`} icon={Plane} title="I’m travelling" sub="Take my health record with me" />}
         <Tile href="/app/family" icon={Users} title="Who can see this" sub="My partner and family" />
         <Tile href="/app/takeover" icon={ShieldCheck} title="Who can take over" sub="If I can’t do it myself" />

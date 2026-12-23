@@ -1,4 +1,4 @@
-import { getPeople, requireFamily } from "@/lib/family";
+import { getPeople, photoUrl, requireFamily } from "@/lib/family";
 import { formatDate, specialtyName, todayIso, typeLabel } from "@/lib/constants";
 
 const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -33,9 +33,12 @@ export async function GET() {
     data.forEach((s) => { if (s.path && s.signedUrl) links.set(s.path, s.signedUrl); });
   }
 
+  const photos = new Map(await Promise.all(people.map(async (p) => [p.id, await photoUrl(p.id, 86400)] as const)));
+
   const sections = people.map((p) => {
     const of = (rows: Row[]) => rows.filter((r) => r.person_id === p.id);
     return `<section><h2>${esc(p.full_name)}</h2><p>${text(p.relationship, p.birth_date && `born ${formatDate(p.birth_date)}`, p.sex, p.home_country, p.blood_type && `blood type ${p.blood_type}`)}</p>`
+      + (photos.get(p.id) ? `<p><a href="${esc(photos.get(p.id))}">Photo</a></p>` : "")
       + list("In an emergency", [text(p.emergency_contact_name, p.emergency_contact_phone), esc(p.emergency_notes)].filter(Boolean))
       + list("Allergies", of(allergies).map((a) => text(a.substance, a.reaction)))
       + list("Medicines", of(meds).map((m) => text(m.local_name, m.strength, m.generic_name, m.country, !m.is_current && "not current")))
