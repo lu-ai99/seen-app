@@ -1,0 +1,64 @@
+import Link from "next/link";
+import { Baby, BriefcaseMedical, CircleUser, Download, HandHeart, Lock, LogOut, UserPlus, Users } from "lucide-react";
+import { Fact, Head, Message, Tile } from "@/components/ui";
+import { getPeople, requireFamily } from "@/lib/family";
+import { ageLabel } from "@/lib/constants";
+
+export const metadata = { title: "Me" };
+
+export default async function Me({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const { error } = await searchParams;
+  const { supabase, familyId, user, canEdit, isKeeper, displayName } = await requireFamily();
+  const { me } = await getPeople();
+  const [{ data: allergies }, { data: conditions }, { data: meds }, { data: pregnancy }, { data: members }] = await Promise.all([
+    supabase.from("allergies").select("substance").eq("person_id", me?.id ?? "").order("created_at"),
+    supabase.from("conditions").select("name, since").eq("person_id", me?.id ?? "").order("created_at"),
+    supabase.from("medications").select("local_name").eq("person_id", me?.id ?? "").eq("is_current", true).order("created_at"),
+    supabase.from("pregnancies").select("id").eq("person_id", me?.id ?? "").eq("status", "active").limit(1),
+    supabase.rpc("family_member_names", { fid: familyId }),
+  ]);
+  const others = ((members ?? []) as { user_id: string }[]).length - 1;
+  const expecting = !!me && me.sex !== "male" && !pregnancy?.length;
+  const text = (list?: string[]) => (list?.length ? list.join("\n") : "None written down");
+
+  return (
+    <>
+      <Head title={me?.full_name ?? displayName ?? "Me"} sub={[ageLabel(me?.birth_date), me?.home_country].filter(Boolean).join(", ") || user.email} />
+      <Message error={error} />
+      {me && (
+        <>
+          <Tile href={`/app/person/${me.id}/profile`} wide tone="teal" icon={CircleUser} title="My profile" sub="Details, allergies and medicines" />
+          <div className="stack tight">
+            <Fact label="Allergies" tone="midnight">{text(allergies?.map((a) => a.substance))}</Fact>
+            <Fact label="Conditions">{text(conditions?.map((c) => c.name + (c.since ? `, since ${c.since}` : "")))}</Fact>
+            <Fact label="Current medicines" tone="tint">{text(meds?.map((m) => m.local_name))}</Fact>
+          </div>
+        </>
+      )}
+      {canEdit && (
+        <section className="section">
+          <h2>Add someone when you are ready</h2>
+          <div className="tiles">
+            {isKeeper && <Tile href="/app/family?new=1" icon={UserPlus} title="My partner" sub="With an invitation" />}
+            <Tile href="/app/people/new?kind=child" tone="lime" icon={Baby} title="My child" sub="A separate record" />
+            {expecting && <Tile href={`/app/person/${me.id}/pregnancy/new`} tone="lilac" icon={Baby} title="I am expecting a baby" sub="Start with the due date" />}
+            <Tile href="/app/people/new?kind=parent" wide={isKeeper !== expecting} tone="tint" icon={HandHeart} title="A parent I care for" sub="With their agreement" />
+          </div>
+        </section>
+      )}
+      <section className="section">
+        <h2>My data</h2>
+        <div className="tiles">
+          <Tile href="/app/family" wide tone="midnight" icon={others > 0 ? Users : Lock} title="Who can see my record" sub={others > 0 ? `You and ${others} other${others === 1 ? "" : "s"}` : "Only you"} />
+          <Tile href="/app/data" icon={Download} title="Download everything" sub="Always available" wide />
+          {me && <Tile href={`/app/person/${me.id}/emergency`} wide tone="red" icon={BriefcaseMedical} title="Emergency card" />}
+        </div>
+      </section>
+      <div className="stack">
+        {me && <p className="small muted">Signed in as {user.email}</p>}
+        <form action="/auth/signout" method="post"><button className="btn outline"><LogOut aria-hidden />Sign out</button></form>
+        <Link className="small muted" href="/example">See an example page</Link>
+      </div>
+    </>
+  );
+}

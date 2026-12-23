@@ -1,3 +1,8 @@
+import { Phone } from "lucide-react";
+import { Fact } from "@/components/ui";
+import { firstName } from "@/lib/names";
+import { nameWithAge, pregnancyProgress } from "@/lib/constants";
+
 type Item = Record<string, string | null>;
 export type EmergencyData = {
   person: { full_name: string; birth_date?: string | null; blood_type?: string | null; emergency_contact_name?: string | null; emergency_contact_phone?: string | null; emergency_notes?: string | null };
@@ -6,28 +11,38 @@ export type EmergencyData = {
   medications: Item[];
 };
 
-export function EmergencyCard({ data, ageText }: { data: EmergencyData; ageText?: string | null }) {
+const NONE = "None written down";
+
+export function EmergencyCard({ data, pregnancyDue, children }: { data: EmergencyData; pregnancyDue?: string | null; children?: React.ReactNode }) {
   const p = data.person;
   return (
-    <div className="emergency-card">
-      <div className="row between">
-        <span className="wordmark" style={{ fontSize: 16 }}><img src="/seen-mark.svg" alt="" />SEEN</span>
-        <span className="chip" style={{ background: "#fbe4df", color: "var(--danger)" }}>EMERGENCY CARD</span>
+    <div className="emergency">
+      <h1>Emergency card</h1>
+      <div className="tiles">
+        {pregnancyDue && <Fact label="Pregnant" tone="white">{pregnancyProgress(pregnancyDue).weeksText}</Fact>}
+        <Fact label="Name" tone="white">{nameWithAge(p.full_name, p.birth_date)}</Fact>
+        <Fact label={data.allergies.length > 1 ? "Allergies" : "Allergy"} tone="midnight">
+          {data.allergies.length ? data.allergies.map((a) => (a.substance ?? "") + (a.reaction ? ` (${a.reaction})` : "")).join("\n") : NONE}
+        </Fact>
+        <Fact label="Medicines" tone="white" wide={false}>
+          {data.medications.length ? data.medications.map((m) => [m.local_name, m.strength].filter(Boolean).join(", ")).join("\n") : NONE}
+        </Fact>
+        <Fact label="Blood type" tone="white" wide={false}>{p.blood_type || "Not recorded"}</Fact>
+        {data.conditions.length > 0 && <Fact label="Conditions" tone="white">{data.conditions.map((c) => c.name).join("\n")}</Fact>}
+        {p.emergency_notes && <Fact label="Good to know" tone="white">{p.emergency_notes}</Fact>}
+        <Fact label="Call" tone="white">
+          {[p.emergency_contact_name, p.emergency_contact_phone].filter(Boolean).join("\n") || "Nobody added yet"}
+        </Fact>
       </div>
-      <h2 style={{ marginTop: 12 }}>{p.full_name}</h2>
-      <p className="small muted">{[p.birth_date && `Born ${p.birth_date}`, ageText].filter(Boolean).join(" · ")}</p>
-      <div className="grid2" style={{ marginTop: 8 }}>
-        <div><h4>Blood type</h4><p className="small"><strong>{p.blood_type || "Unknown"}</strong></p></div>
-        <div><h4>Emergency contact</h4><p className="small">{p.emergency_contact_name || "—"}{p.emergency_contact_phone && <><br /><a href={`tel:${p.emergency_contact_phone}`}>{p.emergency_contact_phone}</a></>}</p></div>
+      <div className="stack push">
+        {p.emergency_contact_phone && (
+          <a className="btn white no-print" href={`tel:${p.emergency_contact_phone.replace(/[^\d+]/g, "")}`}>
+            <Phone aria-hidden />Call {p.emergency_contact_name ? firstName(p.emergency_contact_name).replace(/,$/, "") : "now"}
+          </a>
+        )}
+        {children}
+        <p className="small">From {firstName(p.full_name)}’s own records. Not medical advice.</p>
       </div>
-      <h4>Allergies</h4>
-      <p className="small">{data.allergies.length ? data.allergies.map((a) => a.substance + (a.reaction ? ` (${a.reaction})` : "")).join(", ") : "None recorded"}</p>
-      <h4>Conditions</h4>
-      <p className="small">{data.conditions.length ? data.conditions.map((c) => c.name).join(", ") : "None recorded"}</p>
-      <h4>Current medicines</h4>
-      <p className="small">{data.medications.length ? data.medications.map((m) => `${m.local_name}${m.strength ? " " + m.strength : ""}${m.generic_name ? ` (${m.generic_name})` : ""}`).join(", ") : "None recorded"}</p>
-      {p.emergency_notes && <><h4>Important notes</h4><p className="small">{p.emergency_notes}</p></>}
-      <p className="tiny muted" style={{ marginTop: 12 }}>From the family&apos;s own records. Not medical advice.</p>
     </div>
   );
 }

@@ -1,72 +1,49 @@
-import { Trash2, Phone } from "lucide-react";
+import { Bone, Brain, Calendar, HeartPulse, Smile, Stethoscope, type LucideIcon } from "lucide-react";
+import { AddLink, Head, Message, Tile, type Tone } from "@/components/ui";
 import { requireFamily } from "@/lib/family";
-import { SPECIALTY_GROUPS } from "@/lib/constants";
-import { addDoctor, deleteDoctor } from "../actions";
+import { SPECIALTY_GROUPS, specialtyGroup, specialtyName } from "@/lib/constants";
 
-export default async function Doctors({ searchParams }: { searchParams: Promise<{ specialty?: string }> }) {
-  const { specialty } = await searchParams;
+export const metadata = { title: "Doctors" };
+
+const LOOK: Record<string, { tone: Tone; icon: LucideIcon }> = {
+  "Everyday care": { tone: "teal", icon: Stethoscope },
+  "Women and pregnancy": { tone: "lilac", icon: Calendar },
+  Mind: { tone: "midnight", icon: Brain },
+  "Heart, hormones and organs": { tone: "tint", icon: HeartPulse },
+  "Bones and movement": { tone: "lime", icon: Bone },
+};
+
+export default async function Doctors({ searchParams }: { searchParams: Promise<{ removed?: string }> }) {
+  const { removed } = await searchParams;
   const { supabase, familyId, canEdit } = await requireFamily();
-  const { data: doctors } = await supabase.from("doctors").select("*").eq("family_id", familyId).order("specialty").order("name");
-  const list = (doctors ?? []).filter((d) => !specialty || d.specialty === specialty);
-  const groups = SPECIALTY_GROUPS.map((g) => ({ ...g, docs: list.filter((d) => g.items.includes(d.specialty ?? "")) })).filter((g) => g.docs.length);
-  const other = list.filter((d) => !d.specialty);
-  const used = Array.from(new Set((doctors ?? []).map((d) => d.specialty).filter(Boolean))) as string[];
-
-  const card = (d: (typeof list)[number]) => (
-    <div key={d.id} className="card row between">
-      <div>
-        <h3>{d.name}</h3>
-        <p className="tiny muted">{[d.specialty, d.clinic, d.country].filter(Boolean).join(" · ")}</p>
-        {d.phone && <a href={`tel:${d.phone}`} className="small" style={{ color: "var(--sage)" }}><Phone size={12} /> {d.phone}</a>}
-      </div>
-      {canEdit && <form action={deleteDoctor}><input type="hidden" name="id" value={d.id} /><button className="btn ghost" aria-label="Remove doctor"><Trash2 size={14} /></button></form>}
-    </div>
-  );
+  const { data, error } = await supabase.from("doctors").select("id, name, specialty, records(count)").eq("family_id", familyId).order("name");
+  if (error) throw new Error("Could not load your doctors");
+  const doctors = (data ?? []) as unknown as { id: string; name: string; specialty: string | null; records: { count: number }[] }[];
 
   return (
     <>
-      <p className="eyebrow">Care team</p>
-      <h1 style={{ marginTop: 8 }}>My doctors</h1>
-      <p className="muted small">Your family&apos;s doctors by specialty. Link them to records so every visit has a name.</p>
-
-      {used.length > 1 && (
-        <div className="filters section">
-          <a href="/app/doctors" className={!specialty ? "on" : ""}>All</a>
-          {used.map((s) => <a key={s} href={`/app/doctors?specialty=${encodeURIComponent(s)}`} className={specialty === s ? "on" : ""}>{s}</a>)}
-        </div>
-      )}
-
-      <section className="section stack">
-        {groups.map((g) => (
-          <div key={g.group} className="stack">
-            <p className="eyebrow">{g.group}</p>
-            {g.docs.map(card)}
-          </div>
-        ))}
-        {other.length > 0 && <div className="stack"><p className="eyebrow">No specialty</p>{other.map(card)}</div>}
-        {!list.length && <p className="small muted">No doctors added yet.</p>}
-      </section>
-
-      {canEdit && (
-        <details className="section card" open={!list.length}>
-          <summary style={{ fontWeight: 600, color: "var(--sage)" }}>+ Add a doctor</summary>
-          <form action={addDoctor} className="stack" style={{ marginTop: 12 }}>
-            <label className="field"><span>Name</span><input name="name" placeholder="e.g. Dr Sara Ali" required /></label>
-            <label className="field"><span>Specialty</span>
-              <select name="specialty" defaultValue="">
-                <option value="">Choose…</option>
-                {SPECIALTY_GROUPS.map((g) => <optgroup key={g.group} label={g.group}>{g.items.map((i) => <option key={i} value={i}>{i}</option>)}</optgroup>)}
-              </select>
-            </label>
-            <div className="grid2">
-              <label className="field"><span>Clinic or hospital</span><input name="clinic" /></label>
-              <label className="field"><span>Country</span><input name="country" /></label>
+      <Head title="My doctors" sub="Each doctor keeps their own visits, tests and prescriptions." />
+      <Message saved={removed && "Removed from your list."} />
+      {SPECIALTY_GROUPS.map(({ group }) => {
+        const list = doctors.filter((d) => specialtyGroup(d.specialty) === group);
+        if (!list.length) return null;
+        const look = LOOK[group] ?? { tone: "grey" as Tone, icon: Stethoscope };
+        return (
+          <section key={group} className="section">
+            <h2>{group}</h2>
+            <div className="tiles">
+              {list.map((d, i) => {
+                const n = d.records[0]?.count ?? 0;
+                return <Tile key={d.id} href={`/app/doctors/${d.id}`} title={d.name} icon={specialtyName(d.specialty) === "Dentist" ? Smile : look.icon}
+                  tone={group === "Everyday care" && i % 2 ? "tint" : look.tone} wide={list.length % 2 === 1 && i === 0}
+                  sub={[specialtyName(d.specialty), n === 1 ? "1 record" : `${n} records`].filter(Boolean).join(". ")} />;
+              })}
             </div>
-            <label className="field"><span>Phone</span><input name="phone" type="tel" /></label>
-            <button className="btn full">Save doctor</button>
-          </form>
-        </details>
-      )}
+          </section>
+        );
+      })}
+      {!doctors.length && <p className="note">No doctors yet. Add the ones you see, and link your papers to them.</p>}
+      {canEdit && <AddLink href="/app/doctors/new">Add a doctor</AddLink>}
     </>
   );
 }
