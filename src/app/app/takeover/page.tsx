@@ -21,7 +21,7 @@ export default async function TakeOver({ searchParams }: { searchParams: Promise
   return (
     <>
       <Back href="/app" />
-      <Head title="Who can take over" sub="Someone you trust, if you can’t look after these records." />
+      <Head title="Who can take over" sub="Someone you trust, if you can’t look after your family’s records." />
       <Message error={error} saved={saved && "Saved."} />
       <div className="stack tight">
         <Fact label="Looks after the records now" tone="midnight">{keeper ? name(keeper) : "Nobody"}</Fact>
@@ -30,7 +30,7 @@ export default async function TakeOver({ searchParams }: { searchParams: Promise
       {isKeeper && !others.length && (
         <>
           <p className="note">First invite the person you trust. Once they join, you can choose them here.</p>
-          <Link className="btn" href="/app/family?new=1">Invite someone</Link>
+          <Link className="btn" href="/app/family/partner">Invite someone</Link>
         </>
       )}
       {isKeeper && others.length > 0 && (
@@ -49,7 +49,7 @@ export default async function TakeOver({ searchParams }: { searchParams: Promise
               <summary className="link">Hand over now</summary>
               <form action={transferKeeper} className="stack">
                 <input type="hidden" name="member" value={next.user_id} />
-                <p className="note">{name(next)} will look after the family’s records and decide who can see them. You can still read and add. Only {name(next)} can give this back to you.</p>
+                <p className="note">{name(next)} will keep this family, and can see and edit the children and others you look after. So can you. Your own record stays only yours. Only {name(next)} can give this back to you.</p>
                 <label className="tick"><input type="checkbox" name="confirm" required /><span>I understand, hand over to {name(next)}.</span></label>
                 <Submit className="btn dark" busy="Handing over">Hand over now</Submit>
               </form>

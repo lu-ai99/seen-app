@@ -1,27 +1,36 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Eye, FileText, Globe, Lock } from "lucide-react";
+import { Eye, FileText, Globe } from "lucide-react";
 import { Back, Head, Message, Point } from "@/components/ui";
 import { SendLink, Submit } from "@/components/buttons";
+import { DayChips } from "@/components/fields";
 import { getPerson, requireFamily, siteOrigin } from "@/lib/family";
-import { formatDate } from "@/lib/constants";
+import { LINK_SECTIONS, PRIVATE_PARTS, formatDate } from "@/lib/constants";
 import { createShareLink, revokeShareLink } from "../../../actions";
 
-export const metadata = { title: "Share with a doctor" };
+export const metadata = { title: "Share" };
+
+const KINDS = {
+  summary: { title: "Share with a doctor", who: "doctor", send: "Health page", back: "summary" },
+  emergency: { title: "Share the emergency card", who: "doctor", send: "Emergency card", back: "emergency" },
+  school: { title: "Links for school", who: "school", send: "Page for school", back: "school" },
+};
 
 export default async function SharePage({ params, searchParams }: {
   params: Promise<{ id: string }>; searchParams: Promise<{ kind?: string; link?: string; stopped?: string; error?: string }>;
 }) {
   const { id } = await params;
   const { kind, link: linkId, stopped, error } = await searchParams;
-  const { supabase, canEdit } = await requireFamily();
+  const { supabase } = await requireFamily();
+  const { person, canEdit } = await getPerson(id);
   if (!canEdit) redirect("/app");
-  await getPerson(id);
-  const emergency = kind === "emergency";
-  const here = `/app/person/${id}/share${emergency ? "?kind=emergency" : ""}`;
+  const chosen = kind === "emergency" || kind === "school" ? kind : "summary";
+  const look = KINDS[chosen];
+  const here = `/app/person/${id}/share${chosen === "summary" ? "" : `?kind=${chosen}`}`;
   const { data: links, error: loadError } = await supabase.from("share_links").select("id, token, expires_at").eq("person_id", id)
-    .eq("kind", emergency ? "emergency" : "summary").eq("revoked", false).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false });
+    .eq("kind", chosen).eq("revoked", false).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false });
   if (loadError) throw new Error("Could not load your links");
+  const parts = PRIVATE_PARTS.filter((p) => !p.women || person.sex !== "male");
   const link = links.find((l) => l.id === linkId);
   const stop = (l: { id: string }, className: string, label: string) => (
     <form action={revokeShareLink}>
@@ -39,12 +48,12 @@ export default async function SharePage({ params, searchParams }: {
         <Message error={error} />
         <div className="note"><p className="url">{url}</p></div>
         <div className="stack">
-          <Point icon={Globe} title="No app or account needed">It opens in the doctor’s browser</Point>
-          <Point icon={Eye} title="Anyone with the link can open it">Send it only to your doctor</Point>
+          <Point icon={Globe} title="No app or account needed">It opens in the {look.who}’s browser</Point>
+          <Point icon={Eye} title="Anyone with the link can open it">Send it only to the {look.who}</Point>
         </div>
         <div className="stack push">
-          <SendLink url={url} title={emergency ? "Emergency card" : "Health page"} />
-          <a className="btn outline" href={url} target="_blank" rel="noreferrer">See what the doctor sees</a>
+          <SendLink url={url} title={look.send} />
+          <a className="btn outline" href={url} target="_blank" rel="noreferrer">See what the {look.who} sees</a>
           {stop(link, "btn dark", "Stop sharing now")}
         </div>
       </>
@@ -53,31 +62,33 @@ export default async function SharePage({ params, searchParams }: {
 
   return (
     <>
-      <Back href={`/app/person/${id}/${emergency ? "emergency" : "summary"}`} />
-      <Head title={emergency ? "Share the emergency card" : "Share with a doctor"} sub="They can read it, not change it." />
+      <Back href={`/app/person/${id}/${look.back}`} />
+      <Head title={look.title} sub={chosen === "summary" ? "Choose what they see. They can read it, not change it." : "They can read it, not change it."} />
       <Message error={error} saved={stopped && "The link no longer works."} />
-      <div className="stack">
-        {emergency
-          ? <Point icon={FileText} title="They see the emergency card">Allergies, medicines, conditions, blood type and who to call</Point>
-          : <Point icon={FileText} title="They see one page">Allergies, medicines, conditions, operations, results, vaccinations, visits and your question</Point>}
-        {!emergency && <Point icon={Lock} title="Left out">Mental health visits and papers, original photos, and pregnancy weeks. <Link href={`/app/person/${id}/summary`} style={{ textDecoration: "underline" }}>Check the page first</Link></Point>}
-      </div>
-      <form action={createShareLink} className="stack">
-        <input type="hidden" name="person_id" value={id} />
-        <input type="hidden" name="kind" value={emergency ? "emergency" : "summary"} />
-        <fieldset><legend>The link works for</legend>
-          <div className="chips even">
-            {[[1, "1 day"], [7, "7 days"], [30, "30 days"]].map(([d, l]) => <label key={d} className="chip"><input type="radio" name="days" value={d} defaultChecked={d === (emergency ? 30 : 1)} />{l}</label>)}
-          </div>
-        </fieldset>
-        <Submit busy="Making it">Make the link</Submit>
-      </form>
+      {chosen === "emergency" && <Point icon={FileText} title="They see the emergency card">Allergies, medicines, conditions, blood type and who to call. Private items stay off</Point>}
+      {chosen === "school" && <Link className="btn" href={`/app/person/${id}/school`}>Make a new page for school</Link>}
+      {chosen !== "school" && (
+        <form action={createShareLink} className="stack">
+          <input type="hidden" name="person_id" value={id} /><input type="hidden" name="kind" value={chosen} />
+          {chosen === "summary" && (
+            <>
+              <div>{LINK_SECTIONS.summary.map((o) => <label key={o.key} className="switch">{o.label}<input type="checkbox" name="show" value={o.key} defaultChecked /></label>)}</div>
+              <fieldset><legend>Private parts</legend>
+                <p className="small muted">Left out, unless you switch them on for this link.</p>
+                {parts.map((p) => <label key={p.value} className="switch">{p.label}<input type="checkbox" name="private" value={p.value} /></label>)}
+              </fieldset>
+            </>
+          )}
+          <DayChips value={chosen === "emergency" ? 30 : 1} />
+          <Submit busy="Making it">Make the link</Submit>
+        </form>
+      )}
       {links.length > 0 && (
         <section>
           <h2>Links that work now</h2>
           {links.map((l) => (
             <div key={l.id} className="line">
-              <Link className="link" href={`${here}${emergency ? "&" : "?"}link=${l.id}`}>Until {formatDate(l.expires_at)}</Link>
+              <Link className="link" href={`${here}${chosen === "summary" ? "?" : "&"}link=${l.id}`}>Until {formatDate(l.expires_at)}</Link>
               {stop(l, "link", "Stop")}
             </div>
           ))}

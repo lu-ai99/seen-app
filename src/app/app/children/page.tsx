@@ -8,7 +8,7 @@ const TONES: Tone[] = ["teal", "tint", "lime", "lilac"];
 
 export default async function Children({ searchParams }: { searchParams: Promise<{ welcome?: string; error?: string }> }) {
   const { welcome, error } = await searchParams;
-  const { canEdit, isKeeper } = await requireFamily();
+  const { canAdd } = await requireFamily();
   const { children } = await getPeople();
   const youngest = [...children].sort((a, b) => ((a.birth_date ?? "") > (b.birth_date ?? "") ? -1 : 1));
   return (
@@ -24,10 +24,10 @@ export default async function Children({ searchParams }: { searchParams: Promise
         })}
       </div>
       {!children.length && <p className="note">No children added yet.</p>}
-      {canEdit && <AddLink href="/app/people/new?kind=child">{children.length ? "Add another child" : "Add my child"}</AddLink>}
+      {canAdd && <AddLink href="/app/people/new?kind=child">{children.length ? "Add another child" : "Add my child"}</AddLink>}
       <div className="tiles">
-        {isKeeper && <Tile href="/app/family?new=1" wide tone="midnight" icon={Users} title="The other parent" sub="Invite them to see or add records" />}
-        <Tile href="/app/family" icon={HandHeart} title="Who can see this" sub="Everyone you invited" />
+        {canAdd && children.some((c) => c.canEdit) && <Tile href="/app/family/parent" wide tone="midnight" icon={Users} title="The other parent" sub="Can see and edit the children you pick" />}
+        <Tile href="/app/family" icon={HandHeart} title="Who can see this" sub="My partner, family and helpers" />
         <Tile href="/app/takeover" icon={ShieldCheck} title="Who can take over" sub="If I can’t do it myself" />
       </div>
     </>

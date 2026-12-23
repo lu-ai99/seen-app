@@ -13,7 +13,7 @@ export const metadata = { title: "Doctor" };
 export default async function DoctorPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string; error?: string }> }) {
   const { id } = await params;
   const { saved, error } = await searchParams;
-  const { supabase, familyId, canEdit } = await requireFamily();
+  const { supabase, familyId, user } = await requireFamily();
   const [{ data: d }, { data: records }] = await Promise.all([
     supabase.from("doctors").select("*").eq("id", id).eq("family_id", familyId).maybeSingle(),
     supabase.from("records").select("id, type, title, record_date, country, person_id").eq("doctor_id", id).order("record_date", { ascending: false, nullsFirst: false }),
@@ -28,14 +28,14 @@ export default async function DoctorPage({ params, searchParams }: { params: Pro
       <Back href="/app/doctors" />
       <Head title={d.name} sub={[specialtyName(d.specialty), d.clinic, d.country].filter(Boolean).join(", ")} />
       <Message error={error} saved={saved && "Saved."} />
-      {isMentalHealth(d.specialty) && <p className="note">These records stay off the page for doctors and off shared links, unless you add them to the page yourself.</p>}
+      {isMentalHealth(d.specialty) && <p className="note">These records stay off the page for doctors and off shared links, unless you add them yourself.</p>}
       {d.phone && <a className="btn outline" href={`tel:${d.phone.replace(/[^\d+]/g, "")}`}><Phone aria-hidden />Call {d.phone}</a>}
       <section>
         <h2>Records from this doctor</h2>
         {rows.map((r) => <RecordRow key={r.id} record={r} note={who(r.person_id)} />)}
         {!rows.length && <p className="note" style={{ marginTop: 12 }}>Nothing yet. When you add a paper, choose this doctor. Added {formatDate(d.created_at)}.</p>}
       </section>
-      {canEdit && (
+      {d.owner_user_id === user.id && (
         <div className="stack push">
           <Link className="btn" href={`/app/visit?doctor=${id}`}>Prepare a visit</Link>
           <details>

@@ -1,9 +1,10 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Back, Message } from "@/components/ui";
 import { PrintButton } from "@/components/buttons";
-import { DoctorPage } from "@/components/DoctorPage";
+import { DoctorPage, type DoctorPageData } from "@/components/DoctorPage";
 import { getPerson, requireFamily } from "@/lib/family";
-import { isMentalHealth, todayIso } from "@/lib/constants";
+import { isPrivate, todayIso } from "@/lib/constants";
 
 export const metadata = { title: "Page for the doctor" };
 
@@ -12,19 +13,32 @@ export default async function SummaryPage({ params, searchParams }: {
 }) {
   const { id } = await params;
   const { show, mind, preg, saved, error } = await searchParams;
-  const { supabase, canEdit } = await requireFamily();
-  const { person, isMe } = await getPerson(id);
+  const { supabase } = await requireFamily();
+  const { person, isMe, canEdit } = await getPerson(id);
+  if (person.access === "card") redirect(`/app/person/${id}/emergency`);
+  // Someone who was given "my page" gets exactly that page from the database, and no list of papers
+  if (person.access === "page") {
+    const { data, error: pageError } = await supabase.rpc("get_person_page", { pid: id });
+    if (pageError || !data) throw new Error("Could not load the page");
+    return (
+      <>
+        <Back href={`/app/person/${id}`} />
+        <DoctorPage preparedOn={todayIso()} data={data as DoctorPageData} pregnancyDue={(data as { pregnancy_due?: string | null }).pregnancy_due} includePrivate shared />
+        <div className="no-print"><PrintButton /></div>
+      </>
+    );
+  }
   const [conditions, allergies, medications, records, pregnancy] = await Promise.all([
-    supabase.from("conditions").select("name, since").eq("person_id", id).order("created_at"),
+    supabase.from("conditions").select("name, since, part").eq("person_id", id).order("created_at"),
     supabase.from("allergies").select("substance, reaction").eq("person_id", id).order("created_at"),
-    supabase.from("medications").select("local_name, generic_name, strength, country").eq("person_id", id).eq("is_current", true).order("created_at"),
-    supabase.from("records").select("type, title, record_date, country, provider, notes, specialty").eq("person_id", id).order("record_date", { ascending: false, nullsFirst: false }),
+    supabase.from("medications").select("local_name, generic_name, strength, country, part").eq("person_id", id).eq("is_current", true).order("created_at"),
+    supabase.from("records").select("type, title, record_date, country, provider, notes, specialty, part").eq("person_id", id).order("record_date", { ascending: false, nullsFirst: false }),
     supabase.from("pregnancies").select("due_date").eq("person_id", id).eq("status", "active").order("created_at", { ascending: false }).limit(1),
   ]);
   // A page with something silently missing is worse than no page
   if (conditions.error || allergies.error || medications.error || records.error || pregnancy.error) throw new Error("Could not load the page");
   const due = pregnancy.data[0]?.due_date as string | undefined;
-  const hasMind = records.data.some((r) => isMentalHealth(r.specialty));
+  const hasPrivate = canEdit && [...records.data, ...medications.data, ...conditions.data].some(isPrivate);
   const href = (change: Record<string, string>) => {
     const q = new URLSearchParams(Object.entries({ mind: mind ?? "", preg: preg ?? "", show: show ?? "", ...change }).filter(([, v]) => v));
     return `/app/person/${id}/summary${q.size ? `?${q}` : ""}`;
@@ -34,7 +48,7 @@ export default async function SummaryPage({ params, searchParams }: {
     <>
       {!show && <Back href={isMe ? "/app" : `/app/person/${id}`} />}
       {!show && <Message error={error} saved={saved && "Your page is ready."} />}
-      <DoctorPage preparedOn={todayIso()} pregnancyDue={preg ? due : null} includeMind={!!mind}
+      <DoctorPage preparedOn={todayIso()} pregnancyDue={preg ? due : null} includePrivate={!!mind || !canEdit}
         data={{ person, conditions: conditions.data, allergies: allergies.data, medications: medications.data, records: records.data }} />
       {show ? (
         <Link className="btn outline no-print" href={href({ show: "" })}>Close</Link>
@@ -46,8 +60,8 @@ export default async function SummaryPage({ params, searchParams }: {
             <PrintButton />
           </div>
           {due && <Link className="link" href={href({ preg: preg ? "" : "1" })} scroll={false}>{preg ? "Take the pregnancy off this page" : "Show the pregnancy on this page"}</Link>}
-          {hasMind && <Link className="link" href={href({ mind: mind ? "" : "1" })} scroll={false}>{mind ? "Take mental health records off this page" : "Add mental health records to this page"}</Link>}
-          {!due && !hasMind ? null : <p className="small muted">These choices are for showing and printing. A link you send leaves both out.</p>}
+          {hasPrivate && <Link className="link" href={href({ mind: mind ? "" : "1" })} scroll={false}>{mind ? "Take private records off this page" : "Add private records to this page"}</Link>}
+          {canEdit && (due || hasPrivate) && <p className="small muted">These choices are for showing and printing. For a link, you choose again.</p>}
         </div>
       )}
     </>

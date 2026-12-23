@@ -15,7 +15,7 @@ const LOOK: Record<string, { tone: Tone; icon: LucideIcon }> = {
 
 export default async function Doctors({ searchParams }: { searchParams: Promise<{ removed?: string }> }) {
   const { removed } = await searchParams;
-  const { supabase, familyId, canEdit } = await requireFamily();
+  const { supabase, familyId } = await requireFamily();
   const { data, error } = await supabase.from("doctors").select("id, name, specialty, records(count)").eq("family_id", familyId).order("name");
   if (error) throw new Error("Could not load your doctors");
   const doctors = (data ?? []) as unknown as { id: string; name: string; specialty: string | null; records: { count: number }[] }[];
@@ -43,7 +43,7 @@ export default async function Doctors({ searchParams }: { searchParams: Promise<
         );
       })}
       {!doctors.length && <p className="note">No doctors yet. Add the ones you see, and link your papers to them.</p>}
-      {canEdit && <AddLink href="/app/doctors/new">Add a doctor</AddLink>}
+      <AddLink href="/app/doctors/new">Add a doctor</AddLink>
     </>
   );
 }

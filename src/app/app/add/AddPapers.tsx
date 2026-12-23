@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Camera, CircleCheck, FileText, Files, Images, X } from "lucide-react";
 import { Head, Point } from "@/components/ui";
-import { DoctorSelect, SpecialtySelect, TypeChips, type DoctorOption } from "@/components/fields";
+import { DoctorSelect, PrivateSelect, SpecialtySelect, TypeChips, type DoctorOption } from "@/components/fields";
 import { createClient } from "@/lib/supabase/client";
 import { addRecord } from "../actions";
 
@@ -123,6 +123,7 @@ export function AddPapers({ familyId, personId, type, pregnancyId, doctors, peop
           <label className="field"><span>What it says</span><textarea name="notes" placeholder="Copy the numbers or the dose exactly as printed" /></label>
           <DoctorSelect doctors={doctors} />
           <SpecialtySelect value={pregnancyId ? "Gynaecologist" : null} />
+          <PrivateSelect />
           <div className="two">
             <label className="field"><span>Clinic or lab</span><input name="provider" /></label>
             <label className="field"><span>Country</span><input name="country" /></label>

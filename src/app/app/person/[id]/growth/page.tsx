@@ -34,8 +34,8 @@ function Chart({ points, unit, label }: { points: { day: string; value: number }
 export default async function Growth({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ m?: string; saved?: string; removed?: string; error?: string }> }) {
   const { id } = await params;
   const { m, saved, removed, error } = await searchParams;
-  const { supabase, canEdit } = await requireFamily();
-  const { person } = await getPerson(id);
+  const { supabase } = await requireFamily();
+  const { person, canEdit } = await getPerson(id);
   const { data, error: loadError } = await supabase.from("growth_measurements").select("*").eq("person_id", id).order("measured_on").order("created_at");
   if (loadError) throw new Error("Could not load growth");
   const measure = MEASURES.find((x) => x.key === m) ?? MEASURES[0];

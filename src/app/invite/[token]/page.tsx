@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Eye, Users } from "lucide-react";
+import { Eye, Lock, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { Head, Logo, Message, Point } from "@/components/ui";
 import { Submit } from "@/components/buttons";
@@ -16,10 +16,11 @@ export default async function InvitePage({ params, searchParams }: { params: Pro
   return (
     <main className="shell">
       <Logo />
-      <Head title="You are invited to SEEN" sub="Someone in your family wants to share their health records with you." />
+      <Head title="You are invited to SEEN" sub="You get your own private health record. You each choose what to share." />
       <Message error={error} />
       <div className="stack">
-        <Point icon={Eye} title="You will see this family’s records">Everyone they keep a record for</Point>
+        <Point icon={Lock} title="Your record starts private">Even from the person who invited you</Point>
+        <Point icon={Eye} title="You see only what they share">They choose that, and can change it</Point>
         <Point icon={Users} title="They will know you joined">Your name shows in their list</Point>
       </div>
       <p className="note">Accept only if you know who sent this.</p>

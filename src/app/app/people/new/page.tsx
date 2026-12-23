@@ -11,8 +11,8 @@ export const metadata = { title: "Add someone" };
 
 export default async function NewPerson({ searchParams }: { searchParams: Promise<{ kind?: string; error?: string }> }) {
   const { kind, error } = await searchParams;
-  const { canEdit } = await requireFamily();
-  if (!canEdit) redirect("/app");
+  const { canAdd } = await requireFamily();
+  if (!canAdd) redirect("/app");
   const { children } = await getPeople();
 
   if (!kind) {
@@ -42,7 +42,7 @@ export default async function NewPerson({ searchParams }: { searchParams: Promis
         {!child && <label className="field"><span>{parent ? "Mother or father" : "Who they are to you"}</span><input name="relationship" placeholder={parent ? "For example, my mother" : "For example, my sister"} /></label>}
         {!child && <label className="field"><span>Country they live in</span><input name="home_country" /></label>}
         <Point icon={CircleCheck} title="Nothing to set up again">Your account and family are ready</Point>
-        <Point icon={Lock} title="The same people can see it">Everyone who can see your family’s records</Point>
+        <Point icon={Lock} title="Only you can see it">{child ? "You can add the other parent or a helper afterwards" : "Until you share it with someone"}</Point>
         {parent && <label className="tick"><input type="checkbox" required /><span>They agreed that I keep this record.</span></label>}
         <Submit>Start the record</Submit>
       </form>

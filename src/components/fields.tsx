@@ -1,4 +1,4 @@
-import { RECORD_TYPES, SPECIALTY_GROUPS, specialtyName } from "@/lib/constants";
+import { PRIVATE_PARTS, RECORD_TYPES, SPECIALTY_GROUPS, specialtyName } from "@/lib/constants";
 
 export type DoctorOption = { id: string; name: string; specialty: string | null };
 
@@ -22,6 +22,29 @@ export function DoctorSelect({ doctors, value }: { doctors: DoctorOption[]; valu
         {doctors.map((d) => <option key={d.id} value={d.id}>{d.name}{d.specialty ? `, ${specialtyName(d.specialty)}` : ""}</option>)}
       </select>
     </label>
+  );
+}
+
+/** Something marked private stays off the emergency card, the page and every link, unless it is switched on by name. */
+export function PrivateSelect({ value }: { value?: string | null }) {
+  return (
+    <label className="field"><span>Is it private?</span>
+      <select name="part" defaultValue={value ?? ""}>
+        <option value="">No, like the rest</option>
+        {PRIVATE_PARTS.map((p) => <option key={p.value} value={p.value}>Yes, {p.label.toLowerCase().replace("pcos", "PCOS")}</option>)}
+      </select>
+    </label>
+  );
+}
+
+/** How long a link works. */
+export function DayChips({ value }: { value: 1 | 7 | 30 }) {
+  return (
+    <fieldset><legend>The link works for</legend>
+      <div className="chips even">
+        {[[1, "1 day"], [7, "7 days"], [30, "30 days"]].map(([d, l]) => <label key={d} className="chip"><input type="radio" name="days" value={d} defaultChecked={d === value} />{l}</label>)}
+      </div>
+    </fieldset>
   );
 }
 
