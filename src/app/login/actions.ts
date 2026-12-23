@@ -7,7 +7,8 @@ const COOKIE = { httpOnly: true, sameSite: "lax" as const, secure: true, maxAge:
 
 function friendly(message: string) {
   const m = message.toLowerCase();
-  if (m.includes("rate limit")) return "Too many sign-in emails were sent in the last hour. Please wait a little and try again, or use the last code you received.";
+  if (m.includes("rate limit")) return "Too many sign-in emails were sent in the last hour. Please wait a little and try again, or use the last email you received.";
+  if (m.includes("security purposes")) return "We just sent you an email. Please check your inbox, or wait a minute before asking for another.";
   if (m.includes("expired") || m.includes("invalid")) return "That code didn't work or has expired. Request a new one.";
   return message;
 }

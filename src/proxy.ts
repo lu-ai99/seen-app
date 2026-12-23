@@ -3,6 +3,14 @@ import { NextResponse, type NextRequest } from "next/server";
 
 // Refreshes the Supabase session on every request and protects /app.
 export async function proxy(request: NextRequest) {
+  // Supabase falls back to the home page when it can't use the address we asked for: finish signing in from there too
+  const { searchParams } = request.nextUrl;
+  if (request.nextUrl.pathname === "/" && (searchParams.has("code") || searchParams.has("error_code"))) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/auth/callback";
+    return NextResponse.redirect(url);
+  }
+
   let response = NextResponse.next({ request });
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

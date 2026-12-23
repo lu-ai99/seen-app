@@ -5,7 +5,7 @@ Your family's health history, never lost again.
 Next.js (App Router) + Supabase (Postgres, Auth, Storage), deployed on Vercel.
 
 ## What works in this version
-- Email sign-in with a 6-digit code (no passwords), consent, and choosing who SEEN is for
+- Email sign-in by link, or by 6-digit code if the email template includes `{{ .Token }}` (no passwords), consent, and choosing who SEEN is for
 - Home, History, Doctors and Me, for one person or a whole family
 - Records by type and doctor, with the original photo or PDF (up to 10 MB each, sent straight to private storage)
 - Allergies, medicines, conditions, emergency details, a page for travelling
