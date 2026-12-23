@@ -40,7 +40,7 @@ export function Steps({ joining, error }: { joining: boolean; error?: string }) 
           <Head title="Your data, your choice" sub="Before you add anything, this is how SEEN treats it." />
           <div className="stack">
             {joining
-              ? <Point icon={Lock} title="You are joining a family">You see the records this family keeps. They see what you add here.</Point>
+              ? <Point icon={Lock} title="Your record starts private">Even from the person who invited you</Point>
               : <Point icon={Lock} title="Only you can see it">Nobody else, until you share or invite someone</Point>}
             <Point icon={Share} title="You choose what to share">And you can stop a link at any time</Point>
             <Point icon={Download} title="You can take it with you">Download your records, or delete any of them</Point>
@@ -65,16 +65,12 @@ export function Steps({ joining, error }: { joining: boolean; error?: string }) 
 
       {step === last && (
         <>
-          <Head title={joining ? "What is your name?" : "A few details"} sub={joining ? "So the family knows who you are." : "Only your name is needed. The rest can wait."} />
+          <Head title="A few details" sub="Only your name is needed. The rest can wait." />
           {who.map((w) => <input key={w} type="hidden" name="who" value={w} />)}
           <div className="stack">
             <label className="field"><span>Your name</span><input name="your_name" required maxLength={100} autoComplete="name" /></label>
-            {!joining && (
-              <>
-                <label className="field"><span>Your date of birth</span><input type="date" name="birth_date" max={today} /></label>
-                <label className="field"><span>Country you live in</span><input name="country" autoComplete="country-name" /></label>
-              </>
-            )}
+            <label className="field"><span>Your date of birth</span><input type="date" name="birth_date" max={today} /></label>
+            <label className="field"><span>Country you live in</span><input name="country" autoComplete="country-name" /></label>
           </div>
           {has("expecting") && (
             <section className="section">

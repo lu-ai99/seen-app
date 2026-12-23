@@ -51,6 +51,47 @@ export function isMentalHealth(specialty: string | null | undefined) {
   return specialtyGroup(specialty) === "Mind";
 }
 
+/** Each of these is shared only when its owner switches it on by name. */
+export const PRIVATE_PARTS = [
+  { value: "pregnancy", label: "Pregnancy", sub: "Weeks, due date and papers", women: true },
+  { value: "after_birth", label: "After birth", sub: "What you marked as after birth", women: true },
+  { value: "periods", label: "Periods", sub: "What you marked as periods", women: true },
+  { value: "pcos", label: "PCOS", sub: "What you marked as PCOS", women: true },
+  { value: "sexual_health", label: "Sexual health", sub: "What you marked as sexual health", women: false },
+  { value: "mental_health", label: "Mental health", sub: "Visits and papers from a psychiatrist or psychologist", women: false },
+] as const;
+
+export const partLabel = (v: string) => PRIVATE_PARTS.find((p) => p.value === v)?.label ?? v;
+
+/** Stays off the card, the page and links unless it is added by name. */
+export const isPrivate = (r: { part?: string | null; specialty?: string | null }) => !!r.part || isMentalHealth(r.specialty);
+
+export const SHARE_LEVELS = [
+  { value: "card", label: "Emergency card", sub: "Allergies, medicines, conditions and who to call" },
+  { value: "page", label: "My page", sub: "The page I make for doctors, and the card" },
+  { value: "everything", label: "Everything", sub: "Except the private parts below" },
+] as const;
+
+export const levelLabel = (v: string) => SHARE_LEVELS.find((l) => l.value === v)?.label ?? "Nothing yet";
+
+/** What a link can show, and the names the database gives each part. */
+export const LINK_SECTIONS = {
+  summary: [
+    { key: "care", label: "Allergies and medicines", sections: ["allergies", "medicines"] },
+    { key: "conditions", label: "Conditions", sections: ["conditions"] },
+    { key: "labs", label: "Lab tests", sections: ["labs"] },
+    { key: "scans", label: "Scans", sections: ["scans"] },
+    { key: "vaccinations", label: "Vaccinations", sections: ["vaccinations"] },
+    { key: "visits", label: "Visits and operations", sections: ["visits", "operations"] },
+  ],
+  school: [
+    { key: "allergies", label: "Allergies", sections: ["allergies"] },
+    { key: "vaccinations", label: "Vaccinations", sections: ["vaccinations"] },
+    { key: "medicines", label: "Daily medicines", sections: ["medicines"] },
+    { key: "contact", label: "Who to call", sections: ["contact"] },
+  ],
+} as const;
+
 export const RECORD_TYPES = [
   { value: "lab", label: "Lab test", plural: "Lab tests" },
   { value: "imaging", label: "Scan", plural: "Scans" },

@@ -9,6 +9,9 @@ const TONES: Tone[] = ["tint", "lime", "lilac", "teal"];
 
 function personTile(p: Person, i: number, wide: boolean) {
   const child = isChild(p);
+  if (!p.canEdit && !child) {
+    return <Tile key={p.id} href={`/app/person/${p.id}`} title={`${firstName(p.full_name)}’s ${p.access === "card" ? "emergency card" : p.access === "page" ? "page" : "record"}`} sub={`Shared by ${firstName(p.full_name)}`} icon={CircleUser} tone={TONES[i % TONES.length]} wide={wide} />;
+  }
   const age = ageInYears(p.birth_date);
   const sub = child ? "Growth, vaccinations and school page" : isParent(p) ? "Their own record, kept by your family" : (!saysMe(p) && p.relationship) || "Their own record";
   const icon = child ? (age !== null && age >= 5 ? Backpack : Baby) : isParent(p) ? HandHeart : CircleUser;
@@ -17,7 +20,7 @@ function personTile(p: Person, i: number, wide: boolean) {
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
-  const { supabase, familyId, familyName, canEdit, displayName } = await requireFamily();
+  const { supabase, familyId, familyName, canAdd, displayName } = await requireFamily();
   const { me, others, children } = await getPeople();
   const today = todayIso();
   const [pregnancies, records] = await Promise.all([
@@ -53,9 +56,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
               <span className="over">Your next visit</span>
               <h2>{next.title}</h2>
               <p>{formatDate(next.record_date, true)}</p>
-              <Link className="btn" href={canEdit ? `/app/visit?person=${me.id}&id=${next.id}` : `/app/person/${me.id}/summary`}>{canEdit ? "Prepare this visit" : "Open the page"}</Link>
+              <Link className="btn" href={`/app/visit?person=${me.id}&id=${next.id}`}>Prepare this visit</Link>
             </>
-          ) : !mine.length && canEdit ? (
+          ) : !mine.length ? (
             <>
               <Leaf color="#00C4A7" />
               <span className="over">Your own record</span>
@@ -69,7 +72,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
               <span className="over">Ready for any doctor</span>
               <h2>My page</h2>
               <p>Allergies, medicines and results on one clear page</p>
-              <Link className="btn" href={canEdit ? `/app/visit?person=${me.id}` : `/app/person/${me.id}/summary`}>{canEdit ? "Prepare a visit" : "Open the page"}</Link>
+              <Link className="btn" href={`/app/visit?person=${me.id}`}>Prepare a visit</Link>
             </>
           )}
         </section>
@@ -88,7 +91,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
             })}
             {others.map((p, i) => personTile(p, i, others.length % 2 === 1 && i === 0))}
           </div>
-          {canEdit && (children.length > 0
+          {canAdd && (children.length > 0
             ? <AddLink href="/app/people/new?kind=child">Add another child</AddLink>
             : <AddLink href="/app/people/new">Add someone</AddLink>)}
         </section>
@@ -108,12 +111,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
               );
             })}
           </div>
-          {canEdit && <AddLink href={`/app/add?person=${me.id}`}>Add a record</AddLink>}
+          <AddLink href={`/app/add?person=${me.id}`}>Add a record</AddLink>
         </section>
       )}
 
       <div className="tiles">
-        {me && canEdit && <Tile href={`/app/person/${me.id}/share`} wide tone="midnight" icon={Share} title="Share with a doctor" sub="One link, for as long as you choose" />}
+        {me && <Tile href={`/app/person/${me.id}/share`} wide tone="midnight" icon={Share} title="Share with a doctor" sub="One link, for as long as you choose" />}
         {me && <Tile href={`/app/person/${me.id}/profile`} icon={CircleUser} title="My profile" sub="Photo, details and allergies" />}
         {me && <Tile href={`/app/person/${me.id}/travel`} icon={Plane} title="I’m travelling" sub="Take my health record with me" />}
         <Tile href="/app/family" icon={Users} title="Who can see this" sub="My partner and family" />

@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { DoctorPage, type DoctorPageData } from "@/components/DoctorPage";
 import { EmergencyCard, type EmergencyData } from "@/components/EmergencyCard";
+import { SchoolFacts, type SchoolData } from "@/components/SchoolFacts";
 import { Head, Logo } from "@/components/ui";
 import { PrintButton } from "@/components/buttons";
 import { formatDate, todayIso } from "@/lib/constants";
@@ -21,12 +22,14 @@ export default async function SharedPage({ params }: { params: Promise<{ token: 
       </main>
     );
   }
-  const shared = data as { kind?: string; expires_at: string };
+  const shared = data as { kind?: string; expires_at: string; pregnancy_due?: string | null };
   if (shared.kind === "emergency") return <main className="shell"><EmergencyCard data={data as EmergencyData} /></main>;
   return (
     <main className="shell">
       <div className="hello no-print"><Logo /><span className="small muted">Read only, until {formatDate(shared.expires_at)}</span></div>
-      <DoctorPage data={data as DoctorPageData} preparedOn={todayIso()} />
+      {shared.kind === "school"
+        ? <SchoolFacts data={data as SchoolData} />
+        : <DoctorPage data={data as DoctorPageData} preparedOn={todayIso()} pregnancyDue={shared.pregnancy_due} includePrivate shared />}
       <div className="no-print"><PrintButton /></div>
     </main>
   );

@@ -2,9 +2,10 @@ import Link from "next/link";
 import { X } from "lucide-react";
 import { Back, Fact, Head, Message } from "@/components/ui";
 import { Submit } from "@/components/buttons";
+import { PrivateSelect } from "@/components/fields";
 import { getPerson, photoUrl, requireFamily, saysMe } from "@/lib/family";
 import { firstName } from "@/lib/names";
-import { BLOOD_TYPES, formatDate, todayIso } from "@/lib/constants";
+import { BLOOD_TYPES, formatDate, partLabel, todayIso } from "@/lib/constants";
 import { ProfilePhoto } from "./ProfilePhoto";
 import { addAllergy, addCondition, addGrowth, addMedication, removeItem, updatePerson } from "../../../actions";
 
@@ -38,8 +39,8 @@ export default async function Profile({ params, searchParams }: {
 }) {
   const { id } = await params;
   const { edit, saved, removed, error } = await searchParams;
-  const { supabase, familyId, canEdit } = await requireFamily();
-  const { person: p, isMe } = await getPerson(id);
+  const { supabase, familyId } = await requireFamily();
+  const { person: p, isMe, canEdit } = await getPerson(id);
   const title = isMe ? "My profile" : `${firstName(p.full_name)}’s profile`;
 
   if (edit && canEdit) {
@@ -90,7 +91,7 @@ export default async function Profile({ params, searchParams }: {
   return (
     <>
       <Back href={isMe ? "/app/me" : `/app/person/${id}`} />
-      <Head title={title} sub="Fill in what you know. The rest can wait." />
+      <Head title={title} sub={canEdit ? "Fill in what you know. The rest can wait." : "Shared with you to read."} />
       <Message error={error} saved={saved ? "Saved." : removed && "Removed."} />
 
       <ProfilePhoto key={photo ? "photo" : "none"} familyId={familyId} personId={id} name={p.full_name} url={photo} canEdit={canEdit} />
@@ -129,19 +130,21 @@ export default async function Profile({ params, searchParams }: {
         </form>
       </Items>
       <Items title="Current medicines" add="Add a medicine" table="medications" personId={id} canEdit={canEdit}
-        items={(meds.data ?? []).map((m) => ({ id: m.id, text: [m.local_name, m.strength].filter(Boolean).join(", "), sub: [m.generic_name && `Also called ${m.generic_name}`, m.country].filter(Boolean).join(", ") }))}>
+        items={(meds.data ?? []).map((m) => ({ id: m.id, text: [m.local_name, m.strength].filter(Boolean).join(", "), sub: [m.generic_name && `Also called ${m.generic_name}`, m.country, m.part && `Private: ${partLabel(m.part)}`].filter(Boolean).join(", ") }))}>
         <form action={addMedication} className="stack">{personId}
           <label className="field"><span>Name on the box</span><input name="local_name" required /></label>
           <label className="field"><span>Strength and how often, as printed</span><input name="strength" /></label>
           <label className="field"><span>Other name, if the box shows one</span><input name="generic_name" /></label>
           <label className="field"><span>Country it is from</span><input name="country" /></label>
+          <PrivateSelect />
           <Submit>Save</Submit>
         </form>
       </Items>
-      <Items title="Conditions" add="Add a condition" table="conditions" personId={id} canEdit={canEdit} items={(conditions.data ?? []).map((c) => ({ id: c.id, text: c.name, sub: c.since && `Since ${c.since}` }))}>
+      <Items title="Conditions" add="Add a condition" table="conditions" personId={id} canEdit={canEdit} items={(conditions.data ?? []).map((c) => ({ id: c.id, text: c.name, sub: [c.since && `Since ${c.since}`, c.part && `Private: ${partLabel(c.part)}`].filter(Boolean).join(", ") }))}>
         <form action={addCondition} className="stack">{personId}
           <label className="field"><span>Condition</span><input name="name" required /></label>
           <label className="field"><span>Since</span><input name="since" placeholder="For example, 2019" /></label>
+          <PrivateSelect />
           <Submit>Save</Submit>
         </form>
       </Items>

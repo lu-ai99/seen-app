@@ -30,7 +30,7 @@ export async function completeOnboarding(formData: FormData) {
 
   let familyId = membership?.family_id as string | undefined;
   const createdBy = (membership?.families as unknown as { created_by: string } | null)?.created_by;
-  if (familyId && createdBy !== user.id) redirect("/app"); // invited into someone else's family
+  const joining = !!familyId && createdBy !== user.id; // invited into someone else's family
 
   if (!familyId) {
     const { data, error } = await supabase.rpc("create_family", { family_name: `${yourName}’s family`.slice(0, 120) });
@@ -39,13 +39,14 @@ export async function completeOnboarding(formData: FormData) {
   }
 
   // Safe to run again if an earlier try stopped half way
-  const { count } = await supabase.from("people").select("id", { count: "exact", head: true }).eq("family_id", familyId);
+  const { count } = await supabase.from("people").select("id", { count: "exact", head: true }).eq("owner_user_id", user.id);
   if (!count) {
     const { data: me, error } = await supabase.from("people").insert({
       family_id: familyId, full_name: yourName, relationship: "Me", is_self: true, birth_date: text("birth_date"), home_country: text("country"),
     }).select("id").single();
     if (error || !me) return fail("We could not start your record. Please try again.");
 
+    if (joining) redirect("/app");
     const problems: unknown[] = [];
     const due = text("due_date");
     if (who.includes("expecting") && due) {
@@ -58,5 +59,5 @@ export async function completeOnboarding(formData: FormData) {
     if (others.length) problems.push((await supabase.from("people").insert(others.map((p) => ({ ...p, family_id: familyId })))).error);
     if (problems.some(Boolean)) redirect("/app?error=" + encodeURIComponent("Your record is ready, but something you added was not saved. Please add it again."));
   }
-  redirect(who.includes("partner") ? "/app/family?new=1" : "/app");
+  redirect(who.includes("partner") ? "/app/family/partner" : "/app");
 }

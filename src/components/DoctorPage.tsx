@@ -1,6 +1,6 @@
 import { Fact, Head } from "@/components/ui";
 import { firstName } from "@/lib/names";
-import { formatDate, isMentalHealth, isPlanned, nameWithAge, pregnancyProgress, readVisitNotes, specialtyName } from "@/lib/constants";
+import { formatDate, isPlanned, isPrivate, nameWithAge, pregnancyProgress, readVisitNotes, specialtyName } from "@/lib/constants";
 
 type Item = Record<string, string | null>;
 export type DoctorPageData = {
@@ -16,10 +16,15 @@ const lines = (items: string[]) => items.join("\n");
 const dated = (r: Item) => join([r.title, r.record_date && formatDate(r.record_date), r.country]);
 
 /** The one clear page for a doctor. Used on screen, in print and behind a shared link. */
-export function DoctorPage({ data, preparedOn, pregnancyDue, includeMind = false }: {
-  data: DoctorPageData; preparedOn: string; pregnancyDue?: string | null; includeMind?: boolean;
+export function DoctorPage({ data, preparedOn, pregnancyDue, includePrivate = false, shared = false }: {
+  data: DoctorPageData; preparedOn: string; pregnancyDue?: string | null; includePrivate?: boolean;
+  /** Behind a link an empty part may be empty, or may have been left out. The page cannot say which. */
+  shared?: boolean;
 }) {
-  const records = data.records.filter((r) => includeMind || !isMentalHealth(r.specialty));
+  const none = shared ? "None shared" : "None written down";
+  const keep = (r: Item) => includePrivate || !isPrivate(r);
+  const records = data.records.filter(keep);
+  const medications = data.medications.filter(keep);
   const next = records
     .filter((r) => isPlanned({ type: r.type, record_date: r.record_date }))
     .sort((a, b) => (a.record_date! < b.record_date! ? -1 : 1))[0];
@@ -29,7 +34,7 @@ export function DoctorPage({ data, preparedOn, pregnancyDue, includeMind = false
   const results = of("lab", "imaging").slice(0, 6);
   const visits = of("visit").slice(0, 5);
   const conditions = [
-    ...data.conditions.map((c) => join([c.name, c.since && `since ${c.since}`])),
+    ...data.conditions.filter(keep).map((c) => join([c.name, c.since && `since ${c.since}`])),
     ...of("surgery").map(dated),
   ];
   const vaccines = of("vaccine");
@@ -45,17 +50,17 @@ export function DoctorPage({ data, preparedOn, pregnancyDue, includeMind = false
       />
       <div className="stack tight">
         <Fact label="Allergies" tone="midnight" big>
-          {data.allergies.length ? lines(data.allergies.map((a) => (a.substance ?? "") + (a.reaction ? ` (${a.reaction})` : ""))) : "None written down"}
+          {data.allergies.length ? lines(data.allergies.map((a) => (a.substance ?? "") + (a.reaction ? ` (${a.reaction})` : ""))) : none}
         </Fact>
         {pregnancy && <Fact label="Pregnant" tone="lilac">{pregnancy.weeksText}, due {formatDate(pregnancyDue)}</Fact>}
         <Fact label="Current medicines" tone="tint">
-          {data.medications.length
-            ? lines(data.medications.map((m) => join([m.local_name, m.strength, m.generic_name && `also called ${m.generic_name}`, m.country])))
-            : "None written down"}
+          {medications.length
+            ? lines(medications.map((m) => join([m.local_name, m.strength, m.generic_name && `also called ${m.generic_name}`, m.country])))
+            : none}
         </Fact>
-        <Fact label="Conditions and operations">{conditions.length ? lines(conditions) : "None written down"}</Fact>
+        <Fact label="Conditions and operations">{conditions.length ? lines(conditions) : none}</Fact>
         <Fact label="Recent results">
-          {results.length ? lines(results.map((r) => dated(r) + (r.notes ? `: ${r.notes}` : ""))) : "None written down"}
+          {results.length ? lines(results.map((r) => dated(r) + (r.notes ? `: ${r.notes}` : ""))) : none}
         </Fact>
         {visits.length > 0 && (
           <Fact label="Recent visits">

@@ -11,10 +11,9 @@ export const metadata = { title: "Prepare a visit" };
 
 export default async function Visit({ searchParams }: { searchParams: Promise<{ person?: string; id?: string; doctor?: string; specialty?: string; error?: string }> }) {
   const { person: asked, id, doctor, specialty, error } = await searchParams;
-  const { supabase, familyId, canEdit } = await requireFamily();
-  if (!canEdit) redirect("/app");
-  const { person, people, me, isMe } = await pickPerson(asked);
-  if (!person) redirect("/app/people/new");
+  const { supabase, familyId } = await requireFamily();
+  const { person, people, me, isMe } = await pickPerson(asked, (p) => p.canEdit);
+  if (!person) redirect("/app");
   const [{ data: doctors }, { data: visit }] = await Promise.all([
     supabase.from("doctors").select("id, name, specialty").eq("family_id", familyId).order("name"),
     id ? supabase.from("records").select("*").eq("id", id).eq("person_id", person.id).eq("type", "visit").maybeSingle() : Promise.resolve({ data: null }),

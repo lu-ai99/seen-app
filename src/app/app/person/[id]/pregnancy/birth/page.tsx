@@ -9,8 +9,8 @@ export const metadata = { title: "The baby has arrived" };
 export default async function Birth({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ id?: string; error?: string }> }) {
   const { id } = await params;
   const { id: pregnancyId, error } = await searchParams;
-  const { supabase, canEdit } = await requireFamily();
-  await getPerson(id);
+  const { supabase } = await requireFamily();
+  const { canEdit } = await getPerson(id);
   const page = `/app/person/${id}/pregnancy${pregnancyId ? `?id=${pregnancyId}` : ""}`;
   const { data: pg } = await supabase.from("pregnancies").select("id").eq("id", pregnancyId ?? "").eq("person_id", id).eq("status", "active").maybeSingle();
   if (!canEdit || !pg) redirect(page);

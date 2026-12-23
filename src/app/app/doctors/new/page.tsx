@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { Back, Head, Message } from "@/components/ui";
 import { Submit } from "@/components/buttons";
 import { requireFamily } from "@/lib/family";
@@ -10,8 +9,7 @@ export const metadata = { title: "Add a doctor" };
 
 export default async function NewDoctor({ searchParams }: { searchParams: Promise<{ specialty?: string; error?: string }> }) {
   const { specialty, error } = await searchParams;
-  const { canEdit } = await requireFamily();
-  if (!canEdit) redirect("/app/doctors");
+  await requireFamily();
 
   if (!specialty || !SPECIALTIES.includes(specialty)) {
     return (

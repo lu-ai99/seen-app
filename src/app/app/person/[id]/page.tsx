@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Baby, Backpack, BriefcaseMedical, CalendarPlus, CircleUser, FileText, Ruler, Share, Syringe } from "lucide-react";
+import { Baby, Backpack, BriefcaseMedical, CalendarPlus, CircleUser, FileText, HandHeart, Ruler, Share, Syringe } from "lucide-react";
 import { AddLink, Back, Fact, Head, Message, RecordRow, Tile } from "@/components/ui";
 import { getPerson, isChild, requireFamily, saysMe } from "@/lib/family";
 import { firstName } from "@/lib/names";
@@ -11,10 +11,14 @@ export const metadata = { title: "Record" };
 export default async function PersonPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string; error?: string }> }) {
   const { id } = await params;
   const { saved, error } = await searchParams;
-  const { supabase, canEdit } = await requireFamily();
-  const { person, isMe } = await getPerson(id);
+  const { supabase } = await requireFamily();
+  const { person, isMe, canEdit } = await getPerson(id);
   if (isMe) redirect("/app/me");
+  if (person.access === "card" && !person.seesHistory) redirect(`/app/person/${id}/emergency`);
   const child = isChild(person);
+  /** Everything, or only the card, the page and the parts that were switched on. */
+  const full = canEdit || person.access === "everything" || person.access === "helper";
+  const page = full || person.access === "page";
   const name = firstName(person.full_name);
 
   const [allergies, meds, records, growth, pregnancies] = await Promise.all([
@@ -42,20 +46,22 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
       </div>
       <div className="tiles">
         {active && <Tile href={`/app/person/${id}/pregnancy?id=${active.id}`} wide tone="lilac" icon={Baby} title="Pregnancy" sub={`${pregnancyProgress(active.due_date).weeksText}, due ${formatDate(active.due_date)}`} />}
-        {child && <Tile href={`/app/person/${id}/growth`} tone="teal" icon={Ruler} title="Growth" sub={g ? [g.weight_kg && `${g.weight_kg} kg`, g.height_cm && `${g.height_cm} cm`].filter(Boolean).join(", ") : "Nothing yet"} />}
-        <Tile href={`/app/history?person=${id}&type=vaccine`} tone="lime" icon={Syringe} title="Vaccines" sub={vaccines ? `${vaccines} kept` : "Nothing yet"} wide={!child} />
-        <Tile href={`/app/person/${id}/profile`} icon={CircleUser} title="Profile" sub="Photo, details and allergies" />
-        <Tile href={`/app/person/${id}/summary`} icon={FileText} title="Page for a doctor" sub="One clear page" />
-        {child && <Tile href={`/app/person/${id}/school`} tone="tint" icon={Backpack} title="Page for school" sub="Or for a nursery" wide={!canEdit} />}
+        {child && full && <Tile href={`/app/person/${id}/growth`} tone="teal" icon={Ruler} title="Growth" sub={g ? [g.weight_kg && `${g.weight_kg} kg`, g.height_cm && `${g.height_cm} cm`].filter(Boolean).join(", ") : "Nothing yet"} />}
+        {full && <Tile href={`/app/history?person=${id}&type=vaccine`} tone="lime" icon={Syringe} title="Vaccines" sub={vaccines ? `${vaccines} kept` : "Nothing yet"} wide={!child} />}
+        {full && <Tile href={`/app/person/${id}/profile`} icon={CircleUser} title="Profile" sub="Photo, details and allergies" />}
+        {page && <Tile href={`/app/person/${id}/summary`} icon={FileText} title="Page for a doctor" sub="One clear page" wide={!full} />}
+        {child && full && <Tile href={`/app/person/${id}/school`} tone="tint" icon={Backpack} title="Page for school" sub="Or for a nursery" wide={!canEdit} />}
         {child && canEdit && <Tile href={`/app/visit?person=${id}`} icon={CalendarPlus} title="Prepare a visit" sub="Questions for the doctor" />}
         {canEdit && <Tile href={`/app/person/${id}/share`} wide tone="midnight" icon={Share} title="Share with a doctor" sub="One link, for as long as you choose" />}
+        {canEdit && <Tile href={`/app/person/${id}/helper`} wide icon={HandHeart} title="A helper" sub="A grandparent, nanny or someone you trust" />}
       </div>
-      <section>
+      {(full || all.length > 0) && <section>
         <h2>{name}’s history</h2>
         {all.slice(0, 5).map((r) => <RecordRow key={r.id} record={r} note={isPlanned(r) ? "Planned" : undefined} />)}
         {!all.length && <p className="muted">No papers yet.</p>}
         {all.length > 5 && <Link className="link" href={`/app/history?person=${id}`}>See all {all.length}</Link>}
-      </section>
+      </section>}
+      {!canEdit && <p className="small muted">Shared with you to read. You cannot change it.</p>}
       {canEdit && (
         <div className="stack">
           <AddLink href={`/app/add?person=${id}`}>Add a paper for {name}</AddLink>

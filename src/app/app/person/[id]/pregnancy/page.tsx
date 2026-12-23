@@ -21,8 +21,8 @@ export default async function PregnancyPage({ params, searchParams }: {
 }) {
   const { id } = await params;
   const { id: pregnancyId, t, edit, close, saved, error } = await searchParams;
-  const { supabase, canEdit } = await requireFamily();
-  const { person, isMe } = await getPerson(id);
+  const { supabase } = await requireFamily();
+  const { person, isMe, canEdit } = await getPerson(id);
   const base = supabase.from("pregnancies").select("*").eq("person_id", id);
   const { data: pg, error: loadError } = await (pregnancyId ? base.eq("id", pregnancyId) : base.order("created_at", { ascending: false }).limit(1)).maybeSingle();
   if (loadError) throw new Error("Could not load the pregnancy");

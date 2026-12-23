@@ -110,7 +110,7 @@ svg { flex-shrink: 0; }
 .row-text { flex: 1; min-width: 0; }
 .row-text strong, .row-text span { display: block; }
 .row-text strong { font-weight: 700; }
-.row-text span { font-size: 14px; line-height: 1.4; color: var(--slate); }
+.row-text span { font-size: 14px; font-weight: 400; line-height: 1.4; color: var(--slate); }
 .arrow { width: 20px; color: var(--slate); }
 .point { display: flex; align-items: center; gap: 16px; }
 .line { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; }

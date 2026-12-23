@@ -9,8 +9,8 @@ export const metadata = { title: "History" };
 
 export default async function History({ searchParams }: { searchParams: Promise<{ type?: string; person?: string; deleted?: string }> }) {
   const { type, person: asked, deleted } = await searchParams;
-  const { supabase, canEdit } = await requireFamily();
-  const { person, people, me, isMe } = await pickPerson(asked);
+  const { supabase } = await requireFamily();
+  const { person, people, me, isMe } = await pickPerson(asked, (p) => p.seesHistory);
   if (!person) return <Head title="History" sub="Add someone first, then their records show here." />;
 
   const { data, error } = await supabase.from("records").select("id, type, title, record_date, country").eq("person_id", person.id)
@@ -50,7 +50,7 @@ export default async function History({ searchParams }: { searchParams: Promise<
         {!rows.length && <p className="note">{kind ? `No ${kind.plural.toLowerCase()} yet.` : "Nothing here yet. Start with any paper you have."}</p>}
       </section>
       {vaccines && <p className="note">SEEN keeps what was given. It does not say what is due. Ask the clinic.</p>}
-      {canEdit && <AddLink href={`/app/add?person=${person.id}${kind ? `&type=${kind.value}` : ""}`}>{vaccines ? "Add a vaccination" : "Add a record"}</AddLink>}
+      {person.canEdit && <AddLink href={`/app/add?person=${person.id}${kind ? `&type=${kind.value}` : ""}`}>{vaccines ? "Add a vaccination" : "Add a record"}</AddLink>}
     </>
   );
 }

@@ -3,9 +3,9 @@ import Link from "next/link";
 import { Paperclip } from "lucide-react";
 import { Back, Fact, Head, Message } from "@/components/ui";
 import { Submit } from "@/components/buttons";
-import { DoctorSelect, SpecialtySelect, TypeChips } from "@/components/fields";
+import { DoctorSelect, PrivateSelect, SpecialtySelect, TypeChips } from "@/components/fields";
 import { getPerson, requireFamily } from "@/lib/family";
-import { formatDate, isPlanned, readVisitNotes, specialtyName, typeLabel } from "@/lib/constants";
+import { formatDate, isPlanned, partLabel, readVisitNotes, specialtyName, typeLabel } from "@/lib/constants";
 import { deleteRecord, updateRecord } from "../../actions";
 
 export const metadata = { title: "Record" };
@@ -15,13 +15,13 @@ export default async function RecordPage({ params, searchParams }: {
 }) {
   const { id } = await params;
   const { edit, saved, error } = await searchParams;
-  const { supabase, familyId, canEdit } = await requireFamily();
+  const { supabase, familyId } = await requireFamily();
   const [{ data: r }, { data: doctors }] = await Promise.all([
     supabase.from("records").select("*").eq("id", id).eq("family_id", familyId).maybeSingle(),
     supabase.from("doctors").select("id, name, specialty").eq("family_id", familyId).order("name"),
   ]);
   if (!r) notFound();
-  const { person, isMe } = await getPerson(r.person_id);
+  const { person, isMe, canEdit } = await getPerson(r.person_id);
 
   if (edit && canEdit) {
     return (
@@ -37,6 +37,7 @@ export default async function RecordPage({ params, searchParams }: {
           <label className="field"><span>What it says</span><textarea name="notes" defaultValue={r.notes ?? ""} /></label>
           <DoctorSelect doctors={doctors ?? []} value={r.doctor_id} />
           <SpecialtySelect value={r.specialty} />
+          <PrivateSelect value={r.part} />
           <div className="two">
             <label className="field"><span>Clinic or lab</span><input name="provider" defaultValue={r.provider ?? ""} /></label>
             <label className="field"><span>Country</span><input name="country" defaultValue={r.country ?? ""} /></label>
@@ -72,6 +73,7 @@ export default async function RecordPage({ params, searchParams }: {
         ) : r.notes && <Fact label={r.type === "visit" ? "About this visit" : "What it says"} tone={r.type === "prescription" ? "tint" : "grey"}>{visit?.reason || r.notes}</Fact>}
         {(doctor || r.specialty) && <Fact label="Doctor">{[doctor?.name, specialtyName(doctor?.specialty ?? r.specialty)].filter(Boolean).join(", ")}</Fact>}
         {r.provider && <Fact label="Clinic or lab">{r.provider}</Fact>}
+        {canEdit && r.part && <Fact label="Private">{partLabel(r.part)}</Fact>}
         {r.original_language && <Fact label="Language of the paper">{r.original_language}</Fact>}
       </div>
       {signed && <a className="btn" href={signed} target="_blank" rel="noreferrer"><Paperclip aria-hidden />Open the original paper</a>}

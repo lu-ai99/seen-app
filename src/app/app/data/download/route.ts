@@ -8,14 +8,16 @@ const text = (...parts: unknown[]) => parts.filter(Boolean).map(esc).join(", ");
 type Row = Record<string, string | number | null>;
 const PAGE = 1000;
 
-/** Every record in the family as one readable file that opens in any browser. */
+/** Every record I look after, as one readable file that opens in any browser. */
 export async function GET() {
-  const { supabase, familyId, familyName } = await requireFamily();
-  const { people } = await getPeople();
+  const { supabase, user, familyName } = await requireFamily();
+  // Only the records this person looks after. What others shared to read is not theirs to take away.
+  const people = (await getPeople()).people.filter((p) => p.canEdit);
+  const mine = people.map((p) => p.id);
   const all = async (table: string, order: string) => {
     const rows: Row[] = [];
     for (let from = 0; ; from += PAGE) {
-      const { data, error } = await supabase.from(table).select("*").eq("family_id", familyId).order(order).order("id").range(from, from + PAGE - 1);
+      const { data, error } = await supabase.from(table).select("*").in(table === "doctors" ? "owner_user_id" : "person_id", table === "doctors" ? [user.id] : mine).order(order).order("id").range(from, from + PAGE - 1);
       if (error) throw new Error(`Could not read ${table}`);
       rows.push(...(data as Row[]));
       if (data.length < PAGE) return rows;
