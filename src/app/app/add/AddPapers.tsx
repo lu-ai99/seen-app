@@ -1,0 +1,169 @@
+"use client";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { Camera, CircleCheck, FileText, Files, Images, X } from "lucide-react";
+import { Head, Point } from "@/components/ui";
+import { DoctorSelect, SpecialtySelect, TypeChips, type DoctorOption } from "@/components/fields";
+import { createClient } from "@/lib/supabase/client";
+import { addRecord } from "../actions";
+
+const MAX = 10 * 1024 * 1024;
+
+type Props = {
+  familyId: string; personId: string; type?: string; pregnancyId?: string; doctors: DoctorOption[]; people: { id: string; name: string }[];
+};
+
+/** A small picture of the file, for as long as it is on screen. */
+function usePreview(file: File | null | undefined) {
+  const [preview, setPreview] = useState<string | null>(null);
+  useEffect(() => {
+    if (!file || !file.type.startsWith("image/")) return;
+    const url = URL.createObjectURL(file);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the URL must be made and released with the file
+    setPreview(url);
+    return () => { URL.revokeObjectURL(url); setPreview(null); };
+  }, [file]);
+  return preview;
+}
+
+function Thumb({ file, number, onRemove }: { file: File; number: number; onRemove: () => void }) {
+  const preview = usePreview(file);
+  return (
+    <li className="thumb">
+      {/* eslint-disable-next-line @next/next/no-img-element -- a local preview of the chosen photo */}
+      {preview ? <img src={preview} alt={`Paper ${number}`} /> : <span><FileText aria-hidden />{file.name}</span>}
+      <button type="button" aria-label={`Leave out paper ${number}`} onClick={onRemove}><X aria-hidden /></button>
+    </li>
+  );
+}
+
+/** Gather one or more papers, then say what each one is before it is saved. */
+export function AddPapers({ familyId, personId, type, pregnancyId, doctors, people }: Props) {
+  const [picked, setPicked] = useState<{ id: string; file: File }[]>([]);
+  const [queue, setQueue] = useState<(File | null)[]>([]);
+  const [saved, setSaved] = useState(0);
+  const [total, setTotal] = useState(0);
+  const [forWhom, setForWhom] = useState(personId);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const file = queue[0];
+  const preview = usePreview(file);
+
+  function choose(input: HTMLInputElement) {
+    const files = Array.from(input.files ?? []);
+    input.value = ""; // so the same photo can be chosen again after it was left out
+    if (!files.length) return;
+    const good = files.filter((f) => f.size <= MAX && (f.type.startsWith("image/") || f.type === "application/pdf"));
+    setError(good.length < files.length ? "Some files were left out. SEEN takes photos and PDFs up to 10 MB each." : "");
+    if (good.length) {
+      setPicked((p) => [...p, ...good.map((f) => ({ id: crypto.randomUUID(), file: f }))]);
+      setSaved(0);
+    }
+  }
+
+  function check(papers: (File | null)[]) {
+    setQueue(papers);
+    setTotal(papers.length);
+    setSaved(0);
+    setPicked([]);
+    setError("");
+    window.scrollTo(0, 0);
+  }
+
+  async function save(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    const data = new FormData(e.currentTarget);
+    let path: string | null = null;
+    const bucket = createClient().storage.from("records");
+    try {
+      if (file) {
+        const name = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-80);
+        path = `${familyId}/${crypto.randomUUID()}-${name}`;
+        const { error: uploadError } = await bucket.upload(path, file, { contentType: file.type });
+        if (uploadError) { path = null; throw uploadError; }
+        data.set("file_path", path);
+      }
+      const result = await addRecord(data);
+      if (result.error) {
+        setError(result.error);
+        if (path) await bucket.remove([path]);
+        return;
+      }
+      setSaved((n) => n + 1);
+      setQueue((q) => q.slice(1));
+      window.scrollTo(0, 0);
+    } catch {
+      setError("That was not saved. Check your connection and try again. What you wrote is still here.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const problem = error && <p className="message problem" role="alert">{error}</p>;
+
+  if (queue.length) {
+    return (
+      <>
+      <Head title="What is this paper?" sub={total > 1 ? `Paper ${saved + 1} of ${total}` : "Check it before it is saved."} />
+        {/* eslint-disable-next-line @next/next/no-img-element -- a local preview of the chosen photo */}
+        {file && (preview ? <img className="preview" src={preview} alt="The paper you chose" /> : <Point icon={FileText} title={file.name} />)}
+        <form key={saved} onSubmit={save} className="stack">
+          {pregnancyId && forWhom === personId && <input type="hidden" name="pregnancy_id" value={pregnancyId} />}
+          {people.length > 1 && !pregnancyId ? (
+            <label className="field"><span>Who is it for?</span>
+              <select name="person_id" value={forWhom} onChange={(e) => setForWhom(e.target.value)}>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+            </label>
+          ) : <input type="hidden" name="person_id" value={personId} />}
+          <TypeChips value={type ?? (pregnancyId ? "imaging" : "lab")} />
+          <label className="field"><span>Name</span><input name="title" required maxLength={200} placeholder="For example, blood test" /></label>
+          <label className="field"><span>Date on the paper</span><input type="date" name="record_date" /></label>
+          <label className="field"><span>What it says</span><textarea name="notes" placeholder="Copy the numbers or the dose exactly as printed" /></label>
+          <DoctorSelect doctors={doctors} />
+          <SpecialtySelect value={pregnancyId ? "Gynaecologist" : null} />
+          <div className="two">
+            <label className="field"><span>Clinic or lab</span><input name="provider" /></label>
+            <label className="field"><span>Country</span><input name="country" /></label>
+          </div>
+          {problem}
+          <button className="btn" disabled={busy} aria-busy={busy}>{busy ? "Saving…" : "Yes, save this paper"}</button>
+          <button type="button" className="btn outline" disabled={busy} onClick={() => { setQueue((q) => q.slice(1)); setTotal((n) => n - 1); setError(""); }}>Leave this one out</button>
+        </form>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <Head title="Add your papers" sub="Any order, any language." />
+      {saved > 0 && <p className="message" role="status">{saved === 1 ? "1 paper saved." : `${saved} papers saved.`}</p>}
+      {picked.length > 0 && (
+        <section className="section" aria-live="polite">
+          <h2>{picked.length === 1 ? "1 paper added" : `${picked.length} papers added`}</h2>
+          <ul className="thumbs">
+            {picked.map((p, i) => <Thumb key={p.id} file={p.file} number={i + 1} onRemove={() => setPicked((all) => all.filter((x) => x.id !== p.id))} />)}
+          </ul>
+        </section>
+      )}
+      {problem}
+      <div className="stack tight">
+        <label className={`camera teal${picked.length ? " short" : ""}`}><Camera aria-hidden />{picked.length ? "Take another photo" : "Take photos"}
+          <input type="file" accept="image/*" capture="environment" onChange={(e) => choose(e.target)} /></label>
+        <label className="library midnight">From my phone<Images aria-hidden />
+          <input type="file" accept="image/*,application/pdf" multiple onChange={(e) => choose(e.target)} /></label>
+      </div>
+      <div className="stack">
+        <Point icon={Files} title="Tests, scans, prescriptions">Vaccination cards and visits too</Point>
+        <Point icon={CircleCheck} title="You check before anything is saved">One paper at a time</Point>
+      </div>
+      <div className="stack push">
+        {picked.length > 0
+          ? <button type="button" className="btn dark" onClick={() => check(picked.map((p) => p.file))}>That’s all</button>
+          : <button type="button" className="btn outline" onClick={() => check([null])}>I have no photo, let me type it</button>}
+        {saved > 0 && <Link className="btn dark" href={pregnancyId ? `/app/person/${personId}/pregnancy?id=${pregnancyId}` : `/app/history?person=${forWhom}`}>See my papers</Link>}
+      </div>
+    </>
+  );
+}

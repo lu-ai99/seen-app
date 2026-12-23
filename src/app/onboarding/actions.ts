@@ -8,33 +8,55 @@ export async function completeOnboarding(formData: FormData) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  if (formData.get("consent") !== "on") redirect("/onboarding?error=Please+agree+to+continue");
-  const yourName = String(formData.get("your_name") || "").trim();
-  const mode = formData.get("account_mode") === "personal" ? "personal" : "family";
-  const modules = formData.getAll("modules").map(String);
-  const countries = String(formData.get("countries") || "").split(",").map((c) => c.trim()).filter(Boolean);
-  const familyName = String(formData.get("family_name") || "").trim()
-    || (mode === "personal" ? `${yourName || "My"} health` : `${yourName ? yourName + "'s" : "My"} family`);
+  const fail = (message: string): never => redirect(`/onboarding?error=${encodeURIComponent(message)}`);
+  const text = (k: string) => String(formData.get(k) ?? "").trim() || null;
+  if (formData.get("consent") !== "on") fail("Please agree first, so SEEN can keep your records.");
+  const yourName = text("your_name") ?? fail("Please write your name.");
+  const who = formData.getAll("who").map(String);
 
-  await supabase.from("consents").upsert({ user_id: user.id, version: CONSENT_VERSION });
-  await supabase.from("profiles").upsert({
-    user_id: user.id, display_name: yourName || null, account_mode: mode, modules, care_countries: countries,
-    updated_at: new Date().toISOString(),
+  const { error: consentError } = await supabase.from("consents").upsert({ user_id: user.id, version: CONSENT_VERSION });
+  const { data: membership, error: readError } = await supabase.from("family_memberships")
+    .select("family_id, families(created_by)").eq("user_id", user.id).limit(1).maybeSingle();
+  if (consentError || readError) fail("We could not save that. Please try again.");
+
+  // The kinds of care a person chose, under the names the database already uses
+  const modules = [["expecting", "pregnancy"], ["children", "baby"], ["parent", "parent"]].filter(([k]) => who.includes(k)).map(([, v]) => v);
+  const alone = !who.some((w) => w !== "me");
+  const { error: profileError } = await supabase.from("profiles").upsert({
+    user_id: user.id, display_name: yourName, updated_at: new Date().toISOString(),
+    ...(membership ? {} : { account_mode: alone ? "personal" : "family", modules }),
   });
+  if (profileError) fail("We could not save that. Please try again.");
 
-  const { data: existing } = await supabase.from("family_memberships").select("family_id").eq("user_id", user.id).limit(1).maybeSingle();
-  if (!existing) {
-    const { data: familyId, error } = await supabase.rpc("create_family", { family_name: familyName });
-    if (error) redirect(`/onboarding?error=${encodeURIComponent(error.message)}`);
-    const { data: me } = await supabase.from("people").insert({
-      family_id: familyId, full_name: yourName || "Me", relationship: "Me", is_self: true,
-      home_country: countries[0] ?? null, sex: formData.get("sex") ? String(formData.get("sex")) : null,
-    }).select("id").single();
-    // Pregnancy chosen with a due date: start tracking straight away
-    const due = String(formData.get("due_date") || "");
-    if (modules.includes("pregnancy") && due && me) {
-      await supabase.from("pregnancies").insert({ family_id: familyId, person_id: me.id, due_date: due });
-    }
+  let familyId = membership?.family_id as string | undefined;
+  const createdBy = (membership?.families as unknown as { created_by: string } | null)?.created_by;
+  if (familyId && createdBy !== user.id) redirect("/app"); // invited into someone else's family
+
+  if (!familyId) {
+    const { data, error } = await supabase.rpc("create_family", { family_name: `${yourName}’s family`.slice(0, 120) });
+    if (error) fail("We could not start your record. Please try again.");
+    familyId = data as string;
   }
-  redirect("/app");
+
+  // Safe to run again if an earlier try stopped half way
+  const { count } = await supabase.from("people").select("id", { count: "exact", head: true }).eq("family_id", familyId);
+  if (!count) {
+    const { data: me, error } = await supabase.from("people").insert({
+      family_id: familyId, full_name: yourName, relationship: "Me", is_self: true, birth_date: text("birth_date"), home_country: text("country"),
+    }).select("id").single();
+    if (error || !me) return fail("We could not start your record. Please try again.");
+
+    const problems: unknown[] = [];
+    const due = text("due_date");
+    if (who.includes("expecting") && due) {
+      problems.push((await supabase.from("pregnancies").insert({ family_id: familyId, person_id: me.id, due_date: due })).error);
+    }
+    const others = [
+      who.includes("children") && text("child_name") && { full_name: text("child_name"), relationship: "Child", birth_date: text("child_birth_date") },
+      who.includes("parent") && text("parent_name") && { full_name: text("parent_name"), relationship: "Parent", birth_date: null },
+    ].filter((p) => !!p);
+    if (others.length) problems.push((await supabase.from("people").insert(others.map((p) => ({ ...p, family_id: familyId })))).error);
+    if (problems.some(Boolean)) redirect("/app?error=" + encodeURIComponent("Your record is ready, but something you added was not saved. Please add it again."));
+  }
+  redirect(who.includes("partner") ? "/app/family?new=1" : "/app");
 }

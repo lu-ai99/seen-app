@@ -1,8 +1,11 @@
 import Link from "next/link";
+import { Eye, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { Head, Logo, Message, Point } from "@/components/ui";
+import { Submit } from "@/components/buttons";
 import { acceptInvite } from "./actions";
 
-export const metadata = { title: "SEEN · Family invite", robots: { index: false, follow: false } };
+export const metadata = { title: "An invitation", robots: { index: false, follow: false } };
 
 export default async function InvitePage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ error?: string }> }) {
   const { token } = await params;
@@ -12,25 +15,26 @@ export default async function InvitePage({ params, searchParams }: { params: Pro
 
   return (
     <main className="shell">
-      <div className="topbar"><span className="wordmark"><img src="/seen-mark.svg" alt="" />SEEN<span className="ar" lang="ar" dir="rtl">سين</span></span></div>
-      <section className="hero stack" style={{ marginTop: 24 }}>
-        <p className="eyebrow">Care. Connected.</p>
-        <h1 style={{ fontSize: 30 }}>You&apos;ve been invited to a family on SEEN</h1>
-        <p>Someone in your family wants to share their health records with you, so the history is never lost with one person.</p>
-      </section>
-      {error && <p className="alert section">{error}</p>}
-      <section className="section stack">
+      <Logo />
+      <Head title="You are invited to SEEN" sub="Someone in your family wants to share their health records with you." />
+      <Message error={error} />
+      <div className="stack">
+        <Point icon={Eye} title="You will see this family’s records">Everyone they keep a record for</Point>
+        <Point icon={Users} title="They will know you joined">Your name shows in their list</Point>
+      </div>
+      <p className="note">Accept only if you know who sent this.</p>
+      <div className="stack push">
         {user ? (
-          <form action={acceptInvite}>
+          <form action={acceptInvite} className="stack">
             <input type="hidden" name="token" value={token} />
-            <p className="small muted" style={{ marginBottom: 10 }}>Signed in as {user.email}</p>
-            <button className="btn full">Join the family</button>
+            <p className="small muted">Signed in as {user.email}</p>
+            <Submit busy="Joining">Accept</Submit>
           </form>
         ) : (
-          <Link className="btn full" href={`/login?next=${encodeURIComponent(`/invite/${token}`)}`}>Sign in to accept</Link>
+          <Link className="btn" href={`/login?next=${encodeURIComponent(`/invite/${token}`)}`}>Sign in to accept</Link>
         )}
-        <p className="tiny muted">Only accept invites from people you know.</p>
-      </section>
+        <Link className="btn outline" href="/">No, thank you</Link>
+      </div>
     </main>
   );
 }

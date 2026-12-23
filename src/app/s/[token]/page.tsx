@@ -1,27 +1,33 @@
 import { createClient } from "@/lib/supabase/server";
-import { Summary, type SummaryData } from "@/components/Summary";
+import { DoctorPage, type DoctorPageData } from "@/components/DoctorPage";
 import { EmergencyCard, type EmergencyData } from "@/components/EmergencyCard";
+import { Head, Logo } from "@/components/ui";
+import { PrintButton } from "@/components/buttons";
+import { formatDate, todayIso } from "@/lib/constants";
 
-export const metadata = { title: "SEEN · Shared health information", robots: { index: false, follow: false } };
+export const metadata = { title: "Shared health page", robots: { index: false, follow: false }, referrer: "no-referrer" as const };
 
-export default async function SharedSummary({ params }: { params: Promise<{ token: string }> }) {
+export default async function SharedPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const supabase = await createClient();
-  const { data } = await supabase.rpc("get_shared_summary", { share_token: token });
+  const { data, error } = await supabase.rpc("get_shared_summary", { share_token: token });
+  if (error) throw new Error("Could not open the shared page");
 
+  if (!data) {
+    return (
+      <main className="shell">
+        <Logo />
+        <Head title="This link no longer works" sub="It has ended or was stopped. Ask the person who sent it for a new one." />
+      </main>
+    );
+  }
+  const shared = data as { kind?: string; expires_at: string };
+  if (shared.kind === "emergency") return <main className="shell"><EmergencyCard data={data as EmergencyData} /></main>;
   return (
     <main className="shell">
-      <div className="topbar"><span className="wordmark"><img src="/seen-mark.svg" alt="" />SEEN<span className="ar" lang="ar" dir="rtl">سين</span></span><span className="tiny muted">Shared by the patient&apos;s family</span></div>
-      {data ? (
-        <>
-          <p className="tiny muted" style={{ marginBottom: 12 }}>This link expires {new Date((data as { expires_at: string }).expires_at).toUTCString()}.</p>
-          {(data as { kind?: string }).kind === "emergency"
-            ? <EmergencyCard data={data as EmergencyData} />
-            : <Summary data={data as SummaryData} preparedOn={new Date().toISOString().slice(0, 10)} />}
-        </>
-      ) : (
-        <div className="card section"><h2>This link has expired</h2><p className="muted small" style={{ marginTop: 6 }}>Ask the family to share a new link from SEEN.</p></div>
-      )}
+      <div className="hello no-print"><Logo /><span className="small muted">Read only, until {formatDate(shared.expires_at)}</span></div>
+      <DoctorPage data={data as DoctorPageData} preparedOn={todayIso()} />
+      <div className="no-print"><PrintButton /></div>
     </main>
   );
 }

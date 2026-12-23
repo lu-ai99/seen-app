@@ -1,0 +1,51 @@
+import { redirect } from "next/navigation";
+import { CircleCheck, Lock } from "lucide-react";
+import Link from "next/link";
+import { Back, Head, Message, Point } from "@/components/ui";
+import { Submit } from "@/components/buttons";
+import { getPeople, requireFamily } from "@/lib/family";
+import { todayIso } from "@/lib/constants";
+import { addPerson } from "../../actions";
+
+export const metadata = { title: "Add someone" };
+
+export default async function NewPerson({ searchParams }: { searchParams: Promise<{ kind?: string; error?: string }> }) {
+  const { kind, error } = await searchParams;
+  const { canEdit } = await requireFamily();
+  if (!canEdit) redirect("/app");
+  const { children } = await getPeople();
+
+  if (!kind) {
+    return (
+      <>
+        <Back href="/app" />
+        <Head title="Who do you want to add?" sub="Each person has a separate record." />
+        <div className="stack tight">
+          {[["child", "My child"], ["parent", "A parent I care for"], ["other", "Someone else"]].map(([k, label]) => (
+            <Link key={k} className="pick" href={`/app/people/new?kind=${k}`}>{label}</Link>
+          ))}
+        </div>
+      </>
+    );
+  }
+  const child = kind === "child", parent = kind === "parent";
+  return (
+    <>
+      <Back href="/app" />
+      <Head title={child ? (children.length ? "Add another child" : "Add my child") : parent ? "A parent I care for" : "Add someone"}
+        sub={parent ? "Please ask them first. It is their record." : "Two details are enough. The rest can wait."} />
+      <Message error={error} />
+      <form action={addPerson} className="stack">
+        <input type="hidden" name="kind" value={kind} />
+        <label className="field"><span>Name</span><input name="full_name" required maxLength={120} /></label>
+        <label className="field"><span>Date of birth</span><input type="date" name="birth_date" max={todayIso()} /></label>
+        {!child && <label className="field"><span>{parent ? "Mother or father" : "Who they are to you"}</span><input name="relationship" placeholder={parent ? "For example, my mother" : "For example, my sister"} /></label>}
+        {!child && <label className="field"><span>Country they live in</span><input name="home_country" /></label>}
+        <Point icon={CircleCheck} title="Nothing to set up again">Your account and family are ready</Point>
+        <Point icon={Lock} title="The same people can see it">Everyone who can see your family’s records</Point>
+        {parent && <label className="tick"><input type="checkbox" required /><span>They agreed that I keep this record.</span></label>}
+        <Submit>Start the record</Submit>
+      </form>
+    </>
+  );
+}
