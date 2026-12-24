@@ -12,8 +12,8 @@ export const metadata = { title: "Health pictures" };
 export default async function Pictures({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ removed?: string; error?: string }> }) {
   const { id } = await params;
   const { removed, error } = await searchParams;
-  const { supabase, familyId } = await requireFamily();
-  const { person: p, isMe, canEdit } = await getPerson(id);
+  const { supabase } = await requireFamily();
+  const { person, isMe, canEdit } = await getPerson(id);
   const { data, error: loadError } = await supabase.from("health_pictures").select("id, title, taken_on, file_path").eq("person_id", id).order("taken_on", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false });
   if (loadError) throw new Error("Could not load the pictures");
   if (!canEdit && !data.length) redirect(`/app/person/${id}`);
@@ -22,7 +22,7 @@ export default async function Pictures({ params, searchParams }: { params: Promi
   return (
     <>
       <Back href={`/app/person/${id}/profile`} />
-      <Head title={isMe ? "My health pictures" : `${firstName(p.full_name)}’s health pictures`} sub={isMe ? "Only you can see these pictures, unless you share them." : isChild(p) ? "Only the parents can see these. A helper and a school cannot." : canEdit ? "Seen only by those who keep this record." : "Shared with you to read."} />
+      <Head title={isMe ? "My health pictures" : `${firstName(person.full_name)}’s health pictures`} sub={isMe ? "Only you can see these pictures, unless you share them." : isChild(person) ? "Only the parents can see these. A helper and a school cannot." : canEdit ? "Seen only by those who keep this record." : "Shared with you to read."} />
       <Message error={error} saved={removed && "Removed."} />
       {data.map((d) => {
         const url = links?.find((l) => l.path === d.file_path)?.signedUrl;
@@ -37,7 +37,7 @@ export default async function Pictures({ params, searchParams }: { params: Promi
           </figure>
         );
       })}
-      {canEdit && (data.length ? <details><summary className="btn">Add a picture</summary><AddPicture familyId={familyId} personId={id} /></details> : <AddPicture familyId={familyId} personId={id} />)}
+      {canEdit && (data.length ? <details><summary className="btn">Add a picture</summary><AddPicture familyId={person.family_id} personId={id} /></details> : <AddPicture familyId={person.family_id} personId={id} />)}
     </>
   );
 }
