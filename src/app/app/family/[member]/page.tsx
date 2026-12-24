@@ -20,9 +20,9 @@ export default async function MemberPage({ params, searchParams }: {
 }) {
   const { member } = await params;
   const { look, saved, stopped, error } = await searchParams;
-  const [{ me, others: people }, { others, access, nameOf }] = await Promise.all([getPeople(), getSharing()]);
-  if (!others.some((m) => m.user_id === member)) notFound();
+  const [{ me, others: people }, { othersFor, access, nameOf }] = await Promise.all([getPeople(), getSharing()]);
   if (!me) redirect("/app/family");
+  if (!othersFor(me).some((m) => m.user_id === member)) notFound();
   const name = firstName(nameOf(member));
   const now = access.find((a) => a.person_id === me.id && a.user_id === member);
   const page = `/app/family/${member}`;

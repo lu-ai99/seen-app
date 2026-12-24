@@ -24,8 +24,8 @@ function done(path: string, note: Record<string, string> = { saved: "1" }): neve
 }
 async function editable(id: string, path: string) {
   const family = await requireFamily();
-  if (!(await getPeople()).people.some((p) => p.id === id && p.canEdit)) failed(path, "You can read this record, but not change it.");
-  return { ...family, row: { family_id: family.familyId, person_id: id } };
+  const person = (await getPeople()).people.find((p) => p.id === id && p.canEdit) ?? failed(path, "You can read this record, but not change it.");
+  return { ...family, row: { family_id: person.family_id, person_id: id } };
 }
 
 export async function addResult(formData: FormData) {

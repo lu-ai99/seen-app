@@ -2,8 +2,7 @@ import Link from "next/link";
 import { ChevronRight, ShieldCheck, UserPlus, Users } from "lucide-react";
 import { AddLink, Back, Head, Message, Point, Tile } from "@/components/ui";
 import { SendLink } from "@/components/buttons";
-import { getPeople, getSharing, isChild, requireFamily, siteOrigin } from "@/lib/family";
-import { firstName } from "@/lib/names";
+import { getPeople, getSharing, isChild, requireFamily, shortName, siteOrigin } from "@/lib/family";
 import { formatDate, levelLabel } from "@/lib/constants";
 import { revokeInvite, revokeShareLink } from "../actions";
 
@@ -13,17 +12,19 @@ const LINK_NAME: Record<string, string> = { emergency: "emergency card", school:
 
 export default async function Family({ searchParams }: { searchParams: Promise<{ invite?: string; saved?: string; stopped?: string; cancelled?: string; error?: string }> }) {
   const { invite, saved, stopped, cancelled, error } = await searchParams;
-  const { supabase, familyId, user, canAdd } = await requireFamily();
+  const { supabase, user, canInviteFor } = await requireFamily();
   const now = new Date().toISOString();
-  const [{ me, others: people }, { others, access, nameOf }, links, invites] = await Promise.all([
+  const [{ me, others: people }, { others, othersFor, access, nameOf }, links, invites] = await Promise.all([
     getPeople(), getSharing(),
-    supabase.from("share_links").select("id, kind, expires_at, people(full_name)").eq("family_id", familyId).eq("revoked", false).gt("expires_at", now).order("expires_at"),
+    supabase.from("share_links").select("id, kind, expires_at, people(full_name)").eq("revoked", false).gt("expires_at", now).order("expires_at"),
     supabase.from("invites").select("id, label, token, expires_at").eq("created_by", user.id).eq("revoked", false).is("accepted_at", null).gt("expires_at", now).order("created_at", { ascending: false }),
   ]);
   if (links.error || invites.error) throw new Error("Could not load who can see this");
   const ready = invites.data.find((i) => i.id === invite);
   const url = ready && `${await siteOrigin()}/invite/${ready.token}`;
   const kept = people.filter((p) => p.canEdit);
+  // Someone whose family I joined is not in mine, so my own record cannot be shared with them yet
+  const near = me ? othersFor(me) : [], apart = me ? others.filter((m) => !near.includes(m)) : [];
 
   return (
     <>
@@ -43,7 +44,7 @@ export default async function Family({ searchParams }: { searchParams: Promise<{
       {me && (
         <section>
           <h2>My own record</h2>
-          {others.map((m) => {
+          {near.map((m) => {
             const level = access.find((a) => a.person_id === me.id && a.user_id === m.user_id)?.level;
             return (
               <Link key={m.user_id} href={`/app/family/${m.user_id}`} className="record-row">
@@ -52,13 +53,14 @@ export default async function Family({ searchParams }: { searchParams: Promise<{
               </Link>
             );
           })}
-          {!others.length && <p className="muted">Only you can see it.</p>}
+          {!near.length && <p className="muted">Only you can see it.</p>}
+          {apart.length > 0 && <p className="small muted">You joined the family of {apart.map((m) => nameOf(m.user_id)).join(" and ")}. That does not show them your record. To share it, invite them too.</p>}
         </section>
       )}
 
       {kept.map((p) => (
         <section key={p.id}>
-          <h2>{firstName(p.full_name)}</h2>
+          <h2>{shortName(p)}</h2>
           {access.filter((a) => a.person_id === p.id).map((a) => (
             <div key={a.user_id} className="line">
               <strong>{nameOf(a.user_id)}</strong>
@@ -81,10 +83,10 @@ export default async function Family({ searchParams }: { searchParams: Promise<{
         </section>
       )}
 
-      {canAdd && !url && (
+      {!url && (canInviteFor(me) || kept.some(canInviteFor)) && (
         <div className="stack">
-          {me && <AddLink href="/app/family/partner">Invite my partner</AddLink>}
-          {kept.length > 0 && <Tile href="/app/family/parent" wide tone="midnight" icon={UserPlus} title={kept.some(isChild) ? "The other parent" : "Someone who helps me care"} sub="Can see and edit the people you pick" />}
+          {canInviteFor(me) && <AddLink href="/app/family/partner">Invite my partner</AddLink>}
+          {kept.some(canInviteFor) && <Tile href="/app/family/parent" wide tone="midnight" icon={UserPlus} title={kept.some(isChild) ? "The other parent" : "Someone who helps me care"} sub="Can see and edit the people you pick" />}
         </div>
       )}
 

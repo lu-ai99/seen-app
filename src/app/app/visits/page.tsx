@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { AddLink, Back, Head, RecordRow } from "@/components/ui";
 import { ExtraClosed } from "@/components/ExtraClosed";
-import { getPeople, requireFamily } from "@/lib/family";
-import { firstName } from "@/lib/names";
+import { getPeople, requireFamily, shortName } from "@/lib/family";
 import { clock, formatDate, isPlanned, specialtyName, todayIso } from "@/lib/constants";
 import { familyExtraClosed } from "@/lib/plan";
 
@@ -27,7 +26,7 @@ export default async function Visits({ searchParams }: { searchParams: Promise<{
     before ? base().or(`record_date.lt.${today},record_date.is.null`).order("record_date", { ascending: false, nullsFirst: false }).limit(BEFORE) : null,
   ]);
   if (next.error || past?.error) throw new Error("Could not load the visits");
-  const label = (id: string) => (id === me?.id ? "Me" : firstName(people.find((p) => p.id === id)?.full_name ?? ""));
+  const label = (id: string) => (id === me?.id ? "Me" : shortName(people.find((p) => p.id === id)));
   const href = (q: Record<string, string | undefined>) => { const s = new URLSearchParams(Object.entries(q).filter((e): e is [string, string] => !!e[1])); return `/app/visits${s.size ? `?${s}` : ""}`; };
   const row = (v: NonNullable<typeof next.data>[number]) => (
     <RecordRow key={v.id} record={{ ...v, country: null, record_date: isPlanned(v, today) ? null : v.record_date }} undated={isPlanned(v, today)}

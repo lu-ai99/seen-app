@@ -11,9 +11,9 @@ import { addRecord } from "../actions";
 const MAX = 10 * 1024 * 1024;
 
 type Props = {
-  familyId: string; personId: string; type?: string; pregnancyId?: string; part?: string; doctors: DoctorOption[];
+  personId: string; type?: string; pregnancyId?: string; part?: string; doctors: DoctorOption[];
   /** room: how many more papers fit in the plan. -1 when the plan does not cover this person, empty when there is no limit. */
-  people: { id: string; name: string; room: number | null }[];
+  people: { id: string; name: string; familyId: string; room: number | null }[];
 };
 
 /** A small picture of the file, for as long as it is on screen. */
@@ -41,7 +41,7 @@ function Thumb({ file, number, onRemove }: { file: File; number: number; onRemov
 }
 
 /** Gather one or more papers, then say what each one is before it is saved. */
-export function AddPapers({ familyId, personId, type, pregnancyId, part, doctors, people }: Props) {
+export function AddPapers({ personId, type, pregnancyId, part, doctors, people }: Props) {
   const [picked, setPicked] = useState<{ id: string; file: File }[]>([]);
   const [queue, setQueue] = useState<(File | null)[]>([]);
   const [saved, setSaved] = useState(0);
@@ -87,7 +87,8 @@ export function AddPapers({ familyId, personId, type, pregnancyId, part, doctors
     try {
       if (file) {
         const name = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-80);
-        path = `${familyId}/${crypto.randomUUID()}-${name}`;
+        // Private storage has one folder for each family, and a paper goes to the family of the person it is about
+        path = `${people.find((p) => p.id === data.get("person_id"))!.familyId}/${crypto.randomUUID()}-${name}`;
         const { error: uploadError } = await bucket.upload(path, file, { contentType: file.type });
         if (uploadError) { path = null; throw uploadError; }
         data.set("file_path", path);

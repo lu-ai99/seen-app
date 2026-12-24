@@ -13,16 +13,16 @@ export const metadata = { title: "A helper" };
 export default async function Helper({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string; ended?: string; error?: string }> }) {
   const { id } = await params;
   const { saved, ended, error } = await searchParams;
-  const { canAdd } = await requireFamily();
+  const { canInviteFor } = await requireFamily();
   const { person, canEdit } = await getPerson(id);
   if (!canEdit || person.access === "owner") redirect("/app/family");
-  const { others, access, nameOf } = await getSharing();
+  const { othersFor, access, nameOf } = await getSharing();
   const name = firstName(person.full_name);
   const here = access.filter((a) => a.person_id === id);
   const helpers = here.filter((a) => a.level === "helper");
-  const free = others.filter((m) => !here.some((a) => a.user_id === m.user_id));
+  const free = othersFor(person).filter((m) => !here.some((a) => a.user_id === m.user_id));
   const plan = await getLimits();
-  const full = !!plan && helpersFull(plan);
+  const full = !!plan && !person.from && helpersFull(plan); // my plan says nothing about a person of another family
   const personId = <input type="hidden" name="person_id" value={id} />;
 
   return (
@@ -55,7 +55,7 @@ export default async function Helper({ params, searchParams }: { params: Promise
           ))}
         </section>
       )}
-      {!full && canAdd && (
+      {!full && canInviteFor(person) && (
         <form action={createInvite} className="stack push">
           <input type="hidden" name="for" value="helper" /><input type="hidden" name="child" value={id} />
           <label className="field"><span>{helpers.length || free.length ? "Someone new" : "Their name"}</span><input name="label" required maxLength={80} placeholder="Their name" /></label>

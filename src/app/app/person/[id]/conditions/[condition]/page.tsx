@@ -20,7 +20,7 @@ function Pick({ name, value, on, title, sub }: { name: string; value: string; on
 export default async function Condition({ params, searchParams }: { params: Promise<{ id: string; condition: string }>; searchParams: Promise<{ edit?: string; saved?: string; error?: string }> }) {
   const { id, condition: cid } = await params;
   const { edit, saved, error } = await searchParams;
-  const { supabase, familyId } = await requireFamily();
+  const { supabase } = await requireFamily();
   const { person, isMe, canEdit } = await getPerson(id);
   const [condition, items, records, medicines, values, doctors] = await Promise.all([
     supabase.from("conditions").select("id, name, since, part").eq("id", cid).eq("person_id", id).maybeSingle(),
@@ -28,7 +28,7 @@ export default async function Condition({ params, searchParams }: { params: Prom
     supabase.from("records").select("id, type, title, record_date, country, specialty, doctor_id, provider").eq("person_id", id).order("record_date", { ascending: false, nullsFirst: false }),
     supabase.from("medications").select("id, local_name, strength, is_current").eq("person_id", id).order("is_current", { ascending: false }).order("created_at"),
     supabase.from("lab_values").select("id, name, printed, value, unit, printed_range, measured_on, record_id, part").eq("person_id", id),
-    supabase.from("doctors").select("id, name, specialty").eq("family_id", familyId),
+    supabase.from("doctors").select("id, name, specialty"),
   ]);
   if (condition.error || items.error || records.error || medicines.error || values.error || doctors.error) throw new Error("Could not load this condition");
   if (!condition.data) notFound();

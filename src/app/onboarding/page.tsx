@@ -9,7 +9,7 @@ export default async function Onboarding({ searchParams }: { searchParams: Promi
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
-  const { data: membership } = await supabase.from("family_memberships").select("families(created_by)").eq("user_id", user.id).limit(1).maybeSingle();
-  const createdBy = (membership?.families as unknown as { created_by: string } | null)?.created_by;
-  return <main><Steps joining={!!membership && createdBy !== user.id} error={error} /></main>;
+  const { data } = await supabase.from("family_memberships").select("families(created_by)").eq("user_id", user.id);
+  const mine = data?.some((m) => (m.families as unknown as { created_by: string } | null)?.created_by === user.id);
+  return <main><Steps joining={!!data?.length && !mine} error={error} /></main>;
 }

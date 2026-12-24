@@ -3,8 +3,7 @@ import { ChevronRight } from "lucide-react";
 import { Back, Head } from "@/components/ui";
 import { ExtraClosed } from "@/components/ExtraClosed";
 import { MarkSeen } from "@/components/MarkSeen";
-import { getPeople, getSharing, requireFamily } from "@/lib/family";
-import { firstName } from "@/lib/names";
+import { getPeople, getSharing, requireFamily, shortName } from "@/lib/family";
 import { formatDate, todayIso } from "@/lib/constants";
 import { activityHref, activityWords, groupActivity, type ActivityRow } from "@/lib/activity";
 import { familyExtraClosed } from "@/lib/plan";
@@ -37,7 +36,7 @@ export default async function Activity() {
             <Link key={l.key} href={activityHref(l)} className="record-row">
               <span className="row-text">
                 <strong>{l.actor_id ? nameOf(l.actor_id) : "Someone who has left"} {activityWords(l, nameOf)}</strong>
-                <span>{firstName(people.find((p) => p.id === l.person_id)?.full_name ?? "")}{Date.parse(l.at) > seen && ", new"}</span>
+                <span>{shortName(people.find((p) => p.id === l.person_id))}{Date.parse(l.at) > seen && ", new"}</span>
               </span>
               <ChevronRight className="arrow" aria-hidden />
             </Link>

@@ -17,10 +17,10 @@ export default async function RecordPage({ params, searchParams }: {
 }) {
   const { id } = await params;
   const { edit, saved, error } = await searchParams;
-  const { supabase, familyId } = await requireFamily();
+  const { supabase } = await requireFamily();
   const [{ data: r }, { data: doctors }] = await Promise.all([
-    supabase.from("records").select("*").eq("id", id).eq("family_id", familyId).maybeSingle(),
-    supabase.from("doctors").select("id, name, specialty").eq("family_id", familyId).order("name"),
+    supabase.from("records").select("*").eq("id", id).maybeSingle(),
+    supabase.from("doctors").select("id, name, specialty").order("name"),
   ]);
   if (!r) notFound();
   const { person, isMe, canEdit } = await getPerson(r.person_id);
@@ -76,7 +76,7 @@ export default async function RecordPage({ params, searchParams }: {
           </>
         ) : r.notes && <Fact label={r.type === "visit" ? "About this visit" : "What it says"} tone={r.type === "prescription" ? "tint" : "grey"}>{visit?.reason || r.notes}</Fact>}
         {(doctor || r.specialty) && <Fact label="Doctor">{[doctor?.name, specialtyName(doctor?.specialty ?? r.specialty)].filter(Boolean).join(", ")}</Fact>}
-        {r.provider && <Fact label="Clinic or lab">{r.provider}</Fact>}
+        {r.provider && <Fact label={person.from ? "Doctor, clinic or lab" : "Clinic or lab"}>{r.provider}</Fact>}
         {canEdit && r.part && <Fact label="Private">{partLabel(r.part)}</Fact>}
         {r.original_language && <Fact label="Language of the paper">{r.original_language}</Fact>}
       </div>
@@ -85,7 +85,7 @@ export default async function RecordPage({ params, searchParams }: {
       {signed && <a className="btn" href={signed} target="_blank" rel="noreferrer"><Paperclip aria-hidden />Open the original paper</a>}
       {r.file_path && !signed && <p className="note">The original paper could not be opened just now. Please try again in a moment.</p>}
       {(moreLinks ?? []).map((l, i) => l.signedUrl && <a key={l.path} className="btn outline" href={l.signedUrl} target="_blank" rel="noreferrer"><Paperclip aria-hidden />Open page {i + 2}</a>)}
-      {canEdit && r.file_path && <AddPage familyId={familyId} recordId={id} />}
+      {canEdit && r.file_path && <AddPage familyId={person.family_id} recordId={id} />}
       {!planned && r.notes && <p className="small muted">Written as it was added. Ask your doctor what it means.</p>}
       {canEdit && (
         <div className="stack push">
