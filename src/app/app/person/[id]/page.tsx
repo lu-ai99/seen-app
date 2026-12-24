@@ -40,7 +40,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
   return (
     <>
       <Back href="/app" />
-      <Head title={person.full_name} sub={[!saysMe(person) && person.relationship, ageLabel(person.birth_date), person.birth_date && `born ${formatDate(person.birth_date)}`, person.home_country].filter(Boolean).join(", ")} />
+      <Head title={person.full_name} sub={[person.from, !saysMe(person) && person.relationship, ageLabel(person.birth_date), person.birth_date && `born ${formatDate(person.birth_date)}`, person.home_country].filter(Boolean).join(", ")} />
       <Message error={error} saved={saved && `${name}’s record is ready.`} />
       <div className="stack tight">
         <Fact label="Allergies" tone="midnight">{say(allergies.data!.map((a) => a.substance))}</Fact>

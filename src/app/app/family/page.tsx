@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ChevronRight, ShieldCheck, UserPlus, Users } from "lucide-react";
 import { AddLink, Back, Head, Message, Point, Tile } from "@/components/ui";
 import { SendLink } from "@/components/buttons";
-import { getPeople, getSharing, isChild, requireFamily, shortName, siteOrigin } from "@/lib/family";
+import { getPeople, getSharing, isChild, pickName, requireFamily, shortName, siteOrigin } from "@/lib/family";
 import { formatDate, levelLabel } from "@/lib/constants";
 import { revokeInvite, revokeShareLink } from "../actions";
 
@@ -16,12 +16,13 @@ export default async function Family({ searchParams }: { searchParams: Promise<{
   const now = new Date().toISOString();
   const [{ me, others: people }, { others, othersFor, access, nameOf }, links, invites] = await Promise.all([
     getPeople(), getSharing(),
-    supabase.from("share_links").select("id, kind, expires_at, people(full_name)").eq("revoked", false).gt("expires_at", now).order("expires_at"),
+    supabase.from("share_links").select("id, kind, expires_at, person_id").eq("revoked", false).gt("expires_at", now).order("expires_at"),
     supabase.from("invites").select("id, label, token, expires_at").eq("created_by", user.id).eq("revoked", false).is("accepted_at", null).gt("expires_at", now).order("created_at", { ascending: false }),
   ]);
   if (links.error || invites.error) throw new Error("Could not load who can see this");
   const ready = invites.data.find((i) => i.id === invite);
   const url = ready && `${await siteOrigin()}/invite/${ready.token}`;
+  const linkFor = (id: string) => { const p = [me, ...people].find((x) => x?.id === id); return p && pickName(p, null); };
   const kept = people.filter((p) => p.canEdit);
   // Someone whose family I joined is not in mine, so my own record cannot be shared with them yet
   const near = me ? othersFor(me) : [], apart = me ? others.filter((m) => !near.includes(m)) : [];
@@ -94,7 +95,7 @@ export default async function Family({ searchParams }: { searchParams: Promise<{
         <h2>Links that work now</h2>
         {links.data.map((l) => (
           <div key={l.id} className="line">
-            <span><strong>{(l.people as unknown as { full_name: string } | null)?.full_name}, {LINK_NAME[l.kind] ?? LINK_NAME.summary}</strong><br /><span className="small muted">Until {formatDate(l.expires_at)}</span></span>
+            <span><strong>{linkFor(l.person_id)}, {LINK_NAME[l.kind] ?? LINK_NAME.summary}</strong><br /><span className="small muted">Until {formatDate(l.expires_at)}</span></span>
             <form action={revokeShareLink}><input type="hidden" name="id" value={l.id} /><button className="link">Stop</button></form>
           </div>
         ))}
