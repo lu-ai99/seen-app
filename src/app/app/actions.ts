@@ -138,15 +138,39 @@ export async function updateRecord(formData: FormData) {
   done(page);
 }
 
+/** A deleted record waits in the bin for 30 days, see /app/data. */
 export async function deleteRecord(formData: FormData) {
   const id = need(formData, "id");
-  const page = `/app/record/${id}`;
-  const { supabase, familyId } = await requireFamily();
-  const { data, error } = await supabase.from("records").delete().eq("id", id).eq("family_id", familyId).select("person_id, file_path");
-  if (error || !data?.length) failed(page, "That was not deleted. Please try again.");
-  // The record goes first: a leftover photo is hidden, but a record without its photo is broken
-  if (data![0].file_path) await supabase.storage.from("records").remove([data![0].file_path]);
-  done(`/app/history?person=${data![0].person_id}`, { deleted: "1" });
+  const { supabase } = await requireFamily();
+  const { data: personId, error } = await supabase.rpc("bin_record", { rid: id });
+  if (error) failed(`/app/record/${id}`, "That was not deleted. Please try again.");
+  done(`/app/history?person=${personId}`, { deleted: "1" });
+}
+
+export async function restoreRecord(formData: FormData) {
+  const { supabase } = await requireFamily();
+  const { error } = await supabase.rpc("restore_record", { rid: need(formData, "id") });
+  if (error) failed("/app/data", "It could not be brought back. Please try again.");
+  done("/app/data", { restored: "1" });
+}
+
+/** Papers go first: storage can only remove them while their owner can still sign in. Trying again after a failure is safe. */
+export async function deleteAccount(formData: FormData) {
+  const page = "/app/data/delete";
+  if (str(formData, "confirm") !== "on") failed(page, "Please tick the box first.");
+  const { supabase } = await requireFamily();
+  const problem = "Your account was not deleted. Please try again.";
+  const { data: papers, error } = await supabase.rpc("prepare_account_deletion");
+  if (error) failed(page, problem);
+  for (let i = 0; i < papers.length; i += 500) {
+    const { error: paperError } = await supabase.storage.from("records").remove(papers.slice(i, i + 500));
+    if (paperError) failed(page, problem);
+  }
+  // The database checks that no paper is left before it deletes anything else
+  const { error: deleteError } = await supabase.rpc("delete_my_account");
+  if (deleteError) failed(page, problem);
+  await supabase.auth.signOut({ scope: "local" });
+  redirect("/?deleted=1");
 }
 
 // ---------- Visits ----------
@@ -170,7 +194,7 @@ export async function saveVisit(formData: FormData) {
     ? await supabase.from("records").update(fields).eq("id", id).eq("person_id", personId).eq("type", "visit").select("id")
     : await supabase.from("records").insert({ ...fields, family_id: familyId, person_id: personId, type: "visit", created_by: user.id }).select("id");
   if (error || !data?.length) failed(form);
-  done(`/app/person/${personId}/summary`);
+  done(`/app/person/${personId}/summary`, { saved: "1", visit: data![0].id });
 }
 
 // ---------- Medicines, conditions, allergies, growth ----------

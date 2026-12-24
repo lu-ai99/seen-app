@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { CalendarPlus } from "lucide-react";
 import { Back, Message } from "@/components/ui";
 import { PrintButton } from "@/components/buttons";
 import { DoctorPage, type DoctorPageData } from "@/components/DoctorPage";
@@ -9,10 +10,10 @@ import { isPrivate, todayIso } from "@/lib/constants";
 export const metadata = { title: "Page for the doctor" };
 
 export default async function SummaryPage({ params, searchParams }: {
-  params: Promise<{ id: string }>; searchParams: Promise<{ show?: string; mind?: string; preg?: string; saved?: string; error?: string }>;
+  params: Promise<{ id: string }>; searchParams: Promise<{ show?: string; mind?: string; preg?: string; saved?: string; visit?: string; error?: string }>;
 }) {
   const { id } = await params;
-  const { show, mind, preg, saved, error } = await searchParams;
+  const { show, mind, preg, saved, visit, error } = await searchParams;
   const { supabase } = await requireFamily();
   const { person, isMe, canEdit } = await getPerson(id);
   if (person.access === "card") redirect(`/app/person/${id}/emergency`);
@@ -48,6 +49,7 @@ export default async function SummaryPage({ params, searchParams }: {
     <>
       {!show && <Back href={isMe ? "/app" : `/app/person/${id}`} />}
       {!show && <Message error={error} saved={saved && "Your page is ready."} />}
+      {!show && visit && <Link className="btn outline no-print" href={`/app/record/${visit}`}><CalendarPlus aria-hidden />Add this visit to my calendar</Link>}
       <DoctorPage preparedOn={todayIso()} pregnancyDue={preg ? due : null} includePrivate={!!mind || !canEdit}
         data={{ person, conditions: conditions.data, allergies: allergies.data, medications: medications.data, records: records.data }} />
       {show ? (

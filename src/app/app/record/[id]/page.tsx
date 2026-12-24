@@ -6,6 +6,7 @@ import { Submit } from "@/components/buttons";
 import { DoctorSelect, PrivateSelect, SpecialtySelect, TypeChips } from "@/components/fields";
 import { getPerson, requireFamily } from "@/lib/family";
 import { formatDate, isPlanned, partLabel, readVisitNotes, specialtyName, typeLabel } from "@/lib/constants";
+import { AddToCalendar } from "@/components/AddToCalendar";
 import { deleteRecord, updateRecord } from "../../actions";
 
 export const metadata = { title: "Record" };
@@ -76,6 +77,7 @@ export default async function RecordPage({ params, searchParams }: {
         {canEdit && r.part && <Fact label="Private">{partLabel(r.part)}</Fact>}
         {r.original_language && <Fact label="Language of the paper">{r.original_language}</Fact>}
       </div>
+      {planned && <AddToCalendar id={id} date={r.record_date!} doctor={doctor?.name ?? specialtyName(r.specialty)} />}
       {signed && <a className="btn" href={signed} target="_blank" rel="noreferrer"><Paperclip aria-hidden />Open the original paper</a>}
       {r.file_path && !signed && <p className="note">The original paper could not be opened just now. Please try again in a moment.</p>}
       {!planned && r.notes && <p className="small muted">Written as it was added. Ask your doctor what it means.</p>}
@@ -86,7 +88,7 @@ export default async function RecordPage({ params, searchParams }: {
             <summary className="link">Delete this record</summary>
             <form action={deleteRecord} className="stack">
               <input type="hidden" name="id" value={id} />
-              <p className="note">The record and its original paper are deleted for good. This cannot be undone.</p>
+              <p className="note">It leaves your history, every page and every link at once. You can bring it back for 30 days, in My data.</p>
               <Submit className="btn dark" busy="Deleting">Yes, delete it</Submit>
             </form>
           </details>

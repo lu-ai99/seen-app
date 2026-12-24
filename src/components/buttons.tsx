@@ -1,11 +1,17 @@
 "use client";
 import { useState } from "react";
 import { useFormStatus } from "react-dom";
+import { forgetSavedPages } from "@/lib/saved-pages";
 
 /** Submit button that shows it is working, so nobody taps twice. */
 export function Submit({ children, className = "btn", busy = "Saving" }: { children: React.ReactNode; className?: string; busy?: string }) {
   const { pending } = useFormStatus();
   return <button className={className} type="submit" disabled={pending} aria-busy={pending}>{pending ? `${busy}…` : children}</button>;
+}
+
+/** A form that signs someone out. Pages saved on this phone go with them. */
+export function ForgetSaved(props: React.ComponentProps<"form">) {
+  return <form {...props} onSubmit={() => { forgetSavedPages().catch(() => {}); }} />;
 }
 
 export function PrintButton() {

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Baby, BriefcaseMedical, CircleUser, Download, HandHeart, Lock, LogOut, UserPlus, Users } from "lucide-react";
 import { Fact, Head, Message, Tile } from "@/components/ui";
+import { ForgetSaved } from "@/components/buttons";
 import { getPeople, getSharing, requireFamily } from "@/lib/family";
 import { ageLabel } from "@/lib/constants";
 
@@ -50,13 +51,13 @@ export default async function Me({ searchParams }: { searchParams: Promise<{ err
         <h2>My data</h2>
         <div className="tiles">
           <Tile href="/app/family" wide tone="midnight" icon={others > 0 ? Users : Lock} title="Who can see my record" sub={others > 0 ? `You and ${others} other${others === 1 ? "" : "s"}` : "Only you"} />
-          <Tile href="/app/data" icon={Download} title="Download everything" sub="Always available" wide />
+          <Tile href="/app/data" icon={Download} title="My data" sub="Download, bring back or delete" wide />
           {me && <Tile href={`/app/person/${me.id}/emergency`} wide tone="red" icon={BriefcaseMedical} title="Emergency card" />}
         </div>
       </section>
       <div className="stack">
         {me && <p className="small muted">Signed in as {user.email}</p>}
-        <form action="/auth/signout" method="post"><button className="btn outline"><LogOut aria-hidden />Sign out</button></form>
+        <ForgetSaved action="/auth/signout" method="post"><button className="btn outline"><LogOut aria-hidden />Sign out</button></ForgetSaved>
         <Link className="small muted" href="/example">See an example page</Link>
       </div>
     </>

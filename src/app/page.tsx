@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { Leaf, Logo } from "@/components/ui";
+import { Leaf, Logo, Message } from "@/components/ui";
 
-export default async function Welcome() {
+export default async function Welcome({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {
+  const { deleted } = await searchParams;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   return (
@@ -11,6 +12,7 @@ export default async function Welcome() {
         <Leaf color="#00C4A7" className="one" /><Leaf color="#C6A4E8" className="two" /><span className="dot" />
         <Logo onDark />
       </div>
+      <Message saved={deleted && !user && "Your account is deleted. Take care."} />
       <header className="stack">
         <h1>Your whole health history, in one place</h1>
         <p className="muted">Keep your tests, scans, prescriptions and vaccinations together. Bring one clear page to any doctor, in any country.</p>
