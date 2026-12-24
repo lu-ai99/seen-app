@@ -91,7 +91,7 @@ export default async function Condition({ params, searchParams }: { params: Prom
       {planned.length > 0 && <section><h2>Coming up</h2>{planned.map((r) => <RecordRow key={r.id} record={r} note="Planned" />)}</section>}
       {past.length > 0 && <section><h2>Visits and papers</h2>{past.map((r) => <RecordRow key={r.id} record={r} />)}</section>}
       {!kept.size && !closed && <p className="note">{canEdit ? `Choose the papers, medicines and results that belong to ${c.name}. They can be from any doctor, in any country.` : "Nothing is kept with it yet."}</p>}
-      {closed && <ExtraClosed why={closed} extra="long_condition" comes="Long-term conditions come" name={firstName(person.full_name)}>{kept.size ? "What is already here stays. You can read it and take things off." : "The condition itself stays on your profile and your emergency card on every plan."}</ExtraClosed>}
+      {closed && <ExtraClosed why={closed} extra="long_condition" comes="Long-term conditions come" name={firstName(person.full_name)} from={person.from}>{kept.size ? "What is already here stays. You can read it and take things off." : "The condition itself stays on your profile and your emergency card on every plan."}</ExtraClosed>}
       {canEdit && (
         <div className="stack">
           {(!closed || kept.size > 0) && <Link className={kept.size ? "btn outline" : "btn"} href={`${page}?edit=1`}>{closed ? "Take something off" : kept.size ? "Change what is here" : "Choose what belongs here"}</Link>}

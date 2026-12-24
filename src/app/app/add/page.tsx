@@ -20,7 +20,7 @@ export default async function Add({ searchParams }: { searchParams: Promise<{ pe
     <>
       <Back href={pregnancy ? `/app/person/${person.id}/pregnancy?id=${pregnancy}` : personHref(person, me) === "/app/me" ? "/app" : `/app/person/${person.id}`} />
       <AddPapers personId={person.id} type={type} pregnancyId={pregnancy} part={part} doctors={doctors ?? []}
-        people={people.map((p) => ({ id: p.id, name: pickName(p, me), familyId: p.family_id, room: room(p.id) }))} />
+        people={people.map((p) => ({ id: p.id, name: pickName(p, me), familyId: p.family_id, from: p.from, room: room(p.id) }))} />
     </>
   );
 }

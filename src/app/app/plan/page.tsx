@@ -28,7 +28,7 @@ export default async function PlanPage() {
   ]);
   if (!plan || plans.error || links.error) throw new Error("Could not load your plan");
   const mine = plan.people.find((p) => p.person_id === me?.id);
-  const paused = plan.limits_on ? plan.people.filter((p) => !p.covered).map((p) => people.find((x) => x.id === p.person_id)).filter((p) => !!p) : [];
+  const paused = plan.limits_on ? plan.people.filter((p) => !p.covered).map((p) => people.find((x) => x.id === p.person_id)).filter((p) => !!p && !p.from) : [];
   const openLinks = links.data.filter((l) => l.person_id === me?.id).length;
 
   return (
@@ -58,7 +58,7 @@ export default async function PlanPage() {
       {paused.length > 0 && (
         <section className="section">
           <h2>Paused for now</h2>
-          <p>Nothing new can be added for {paused.map((p) => firstName(p.full_name)).join(", ")}. You can still see, correct, download and delete everything. Allergies, medicines and conditions can always be added.</p>
+          <p>Nothing new can be added for {paused.map((p) => firstName(p!.full_name)).join(", ")}. You can still see, correct, download and delete everything. Allergies, medicines and conditions can always be added.</p>
         </section>
       )}
 

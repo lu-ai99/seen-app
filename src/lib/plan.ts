@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { planOf } from "@/lib/names";
 
 /** What the database says about the signed-in person's plan. An empty limit means "no limit". */
 export type MyPlan = {
@@ -40,11 +41,15 @@ export async function closedExtra(personId: string, extra: string): Promise<"per
   return !p || p.extras.includes(extra) ? null : p.covered ? "extra" : "person";
 }
 
-/** The same for a screen about the whole family. */
-export async function familyExtraClosed(extra: string) {
+/**
+ * The same for a screen that gathers several people: "all" when my plan opens it, otherwise only the people
+ * whose own family's plan does. An empty list means it is closed.
+ */
+export async function openFor(extra: string): Promise<"all" | string[]> {
   const plan = await getLimits();
-  return !!plan && !plan.features.includes(extra);
+  return !plan || plan.features.includes(extra) ? "all" : plan.people.filter((x) => x.extras.includes(extra)).map((x) => x.person_id);
 }
+export const isOpenFor = (open: "all" | string[], personId: string) => open === "all" || open.includes(personId);
 
 /** The plans that open an extra, as an admin has set them now: "Duo and Family". */
 export async function plansWith(extra: string) {
@@ -67,9 +72,10 @@ const REFUSED: Record<string, string> = {
   reminders_others: "Your plan does not include reminders for other people. Reminders already set keep working.",
 };
 
-/** One plain line when the database refused something because of the plan; otherwise nothing. */
-export function planRefusal(error: { code?: string; details?: string | null } | null) {
-  return error?.code === "PT402" ? REFUSED[error.details ?? ""] ?? "Your plan has no room for this." : undefined;
+/** One plain line when the database refused something because of the plan; otherwise nothing. `about` is the person it was for. */
+export function planRefusal(error: { code?: string; details?: string | null } | null, about?: { from: string | null }) {
+  if (error?.code !== "PT402") return undefined;
+  return (REFUSED[error.details ?? ""] ?? "Your plan has no room for this.").replace("Your plan", planOf(about?.from));
 }
 
 export type Plan = {

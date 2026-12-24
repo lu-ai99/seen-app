@@ -6,15 +6,15 @@ import { MarkSeen } from "@/components/MarkSeen";
 import { getPeople, getSharing, requireFamily, shortName } from "@/lib/family";
 import { formatDate, todayIso } from "@/lib/constants";
 import { activityHref, activityWords, groupActivity, type ActivityRow } from "@/lib/activity";
-import { familyExtraClosed } from "@/lib/plan";
+import { openFor } from "@/lib/plan";
 
 export const metadata = { title: "Family activity" };
 
 export default async function Activity() {
   const { supabase, user } = await requireFamily();
   const head = <><Back href="/app" /><Head title="Family activity" sub="What others added or changed in the records you look after together." /></>;
-  if (await familyExtraClosed("family_activity")) {
-    return <>{head}<ExtraClosed why="extra" extra="family_activity" comes="Family activity comes" name="">Everything others add is still in each record.</ExtraClosed></>;
+  if (!(await openFor("family_activity")).length) {
+    return <>{head}<ExtraClosed why="extra" extra="family_activity" comes="Family activity comes" name="" from={null}>Everything others add is still in each record.</ExtraClosed></>;
   }
   const [{ others: people }, { nameOf }, profile, rows] = await Promise.all([
     getPeople(), getSharing(),

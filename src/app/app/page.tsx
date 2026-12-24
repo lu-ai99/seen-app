@@ -3,7 +3,7 @@ import { Activity, Baby, Backpack, BriefcaseMedical, CalendarDays, CircleUser, H
 import { AddLink, Leaf, Logo, Message, Tile, TYPE_LOOK, type Tone } from "@/components/ui";
 import { getPeople, getSharing, isChild, isParent, requireFamily, saysMe, shortName, womenParts, type Person } from "@/lib/family";
 import { firstName } from "@/lib/names";
-import { familyExtraClosed } from "@/lib/plan";
+import { isOpenFor, openFor } from "@/lib/plan";
 import { Today } from "@/components/Today";
 import { clock, daysFrom, RECORD_TYPES, ageInYears, formatDate, isPlanned, nameWithAge, pregnancyProgress, specialtyName, todayIso } from "@/lib/constants";
 
@@ -27,20 +27,20 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ j
   const today = todayIso();
   const yesterday = daysFrom(today, -1), soon = daysFrom(today, 2);
   const looksAfter = [me, ...others].filter((p) => p?.canEdit).map((p) => p!.id);
-  const [pregnancies, records, women, reminders, taken, visits, profile, sharing, visitsClosed, activityClosed] = await Promise.all([
+  const [pregnancies, records, women, reminders, taken, visits, profile, sharing, visitsOpen, activityOpen] = await Promise.all([
     supabase.from("pregnancies").select("id, person_id, due_date").eq("status", "active").order("created_at", { ascending: false }),
     me ? supabase.from("records").select("id, type, title, record_date, specialty").eq("person_id", me.id) : Promise.resolve({ data: [], error: null }),
     womenParts(),
     supabase.from("reminders").select("*, medications(is_current)").eq("kind", "medicine").eq("is_on", true).lte("starts_on", soon),
     supabase.from("care_notes").select("person_id, title, happened_on, happened_at").eq("kind", "medicine").gte("happened_on", yesterday).order("created_at"),
     supabase.from("records").select("id, person_id, title, record_date, visit_time").eq("type", "visit").in("person_id", looksAfter).gte("record_date", yesterday).lte("record_date", soon).order("record_date"),
-    supabase.from("profiles").select("activity_seen_at").eq("user_id", user.id).maybeSingle(), getSharing(), familyExtraClosed("all_visits"), familyExtraClosed("family_activity"),
+    supabase.from("profiles").select("activity_seen_at").eq("user_id", user.id).maybeSingle(), getSharing(), openFor("all_visits"), openFor("family_activity"),
   ]);
   if (reminders.error || taken.error || visits.error) throw new Error("Could not load today");
   // Family activity is about records I look after together with someone
-  const together = !activityClosed && others.some((p) => p.canEdit && sharing.access.some((a) => a.person_id === p.id && a.user_id !== user.id));
+  const together = others.some((p) => p.canEdit && isOpenFor(activityOpen, p.id) && sharing.access.some((a) => a.person_id === p.id && a.user_id !== user.id));
   const news = together ? (await supabase.from("activity").select("id", { count: "exact", head: true }).or(`actor_id.is.null,actor_id.neq.${user.id}`).gt("at", profile.data?.activity_seen_at ?? "2000-01-01")).count ?? 0 : 0;
-  const allVisits = !visitsClosed && others.some((p) => p.seesHistory);
+  const allVisits = others.some((p) => p.seesHistory && isOpenFor(visitsOpen, p.id));
   const names = Object.fromEntries(others.map((p) => [p.id, shortName(p)]));
   if (pregnancies.error || records.error) throw new Error("Could not load your home");
   const mine = records.data ?? [];

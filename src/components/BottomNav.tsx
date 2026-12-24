@@ -18,7 +18,7 @@ export function BottomNav() {
     <nav className="bottomnav no-print" aria-label="Main">
       <div>
         {TABS.map(({ href, label, icon: Icon }) => (
-          <Link key={href} href={href} aria-current={href === path ? "page" : undefined}><Icon aria-hidden />{label}</Link>
+          <Link key={href} href={href} transitionTypes={["tab"]} aria-current={href === path ? "page" : undefined}><Icon aria-hidden />{label}</Link>
         ))}
       </div>
     </nav>

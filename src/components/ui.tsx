@@ -29,18 +29,21 @@ export function Logo({ onDark = false }: { onDark?: boolean }) {
 }
 
 export function Back({ href, white = false }: { href: string; white?: boolean }) {
-  return <Link href={href} aria-label="Back" className={`back no-print${white ? " white" : ""}`}><ArrowLeft aria-hidden /></Link>;
+  return <Link href={href} transitionTypes={["back"]} aria-label="Back" className={`back no-print${white ? " white" : ""}`}><ArrowLeft aria-hidden /></Link>;
 }
 
 export function Head({ title, sub }: { title: string; sub?: React.ReactNode }) {
   return <header className="head"><h1>{title}</h1>{sub && <p>{sub}</p>}</header>;
 }
 
+/** The emergency card opens at once, without any motion. */
+export const opensAs = (href: string) => (/\/emergency(\?|$)/.test(href) ? ["still"] : undefined);
+
 export function Tile({ href, title, sub, icon: Icon, tone = "grey", wide = false }: {
   href: string; title: string; sub?: React.ReactNode; icon?: LucideIcon; tone?: Tone; wide?: boolean;
 }) {
   return (
-    <Link href={href} className={`tile ${tone}${wide ? " wide" : ""}`}>
+    <Link href={href} transitionTypes={opensAs(href)} className={`tile ${tone}${wide ? " wide" : ""}`}>
       <span className="tile-top"><span className="tile-title">{title}</span>{Icon && <Icon aria-hidden />}</span>
       {sub && <span className="tile-sub">{sub}</span>}
     </Link>

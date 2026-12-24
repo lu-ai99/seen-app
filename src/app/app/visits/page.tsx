@@ -3,7 +3,7 @@ import { AddLink, Back, Head, RecordRow } from "@/components/ui";
 import { ExtraClosed } from "@/components/ExtraClosed";
 import { getPeople, requireFamily, shortName } from "@/lib/family";
 import { clock, formatDate, isPlanned, specialtyName, todayIso } from "@/lib/constants";
-import { familyExtraClosed } from "@/lib/plan";
+import { isOpenFor, openFor } from "@/lib/plan";
 
 export const metadata = { title: "Everyone’s visits" };
 const BEFORE = 30;
@@ -14,10 +14,11 @@ export default async function Visits({ searchParams }: { searchParams: Promise<{
   const { supabase } = await requireFamily();
   const { me, people } = await getPeople();
   const head = <><Back href="/app" /><Head title="Everyone’s visits" sub="Yours, and the people whose records you can open." /></>;
-  if (await familyExtraClosed("all_visits")) {
-    return <>{head}<ExtraClosed why="extra" extra="all_visits" comes="One list of everyone’s visits comes" name="">Each person’s own visits stay in their history on every plan.</ExtraClosed></>;
+  const open = await openFor("all_visits");
+  if (!open.length) {
+    return <>{head}<ExtraClosed why="extra" extra="all_visits" comes="One list of everyone’s visits comes" name="" from={null}>Each person’s own visits stay in their history on every plan.</ExtraClosed></>;
   }
-  const shown = people.filter((p) => p.seesHistory).sort((a, b) => Number(b.id === me?.id) - Number(a.id === me?.id));
+  const shown = people.filter((p) => p.seesHistory && isOpenFor(open, p.id)).sort((a, b) => Number(b.id === me?.id) - Number(a.id === me?.id));
   const one = shown.find((p) => p.id === who);
   const today = todayIso();
   const base = () => supabase.from("records").select("id, type, title, record_date, visit_time, country, provider, specialty, person_id").eq("type", "visit").in("person_id", one ? [one.id] : shown.map((p) => p.id));

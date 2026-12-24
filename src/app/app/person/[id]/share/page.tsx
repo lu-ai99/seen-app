@@ -32,7 +32,7 @@ export default async function SharePage({ params, searchParams }: {
   const { data: links, error: loadError } = await supabase.from("share_links").select("id, token, expires_at, record_ids, specialty").eq("person_id", id)
     .eq("kind", chosen).eq("revoked", false).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false });
   if (loadError) throw new Error("Could not load your links");
-  const plan = chosen === "summary" ? await getLimits() : null;
+  const plan = chosen === "summary" && !person.from ? await getLimits() : null; // my plan says nothing about a person of another family
   const full = !!plan && plan.max_links !== null && links.length >= plan.max_links;
   const parts = PAPER_PARTS.filter((p) => !p.women || person.sex !== "male");
   const link = links.find((l) => l.id === linkId);

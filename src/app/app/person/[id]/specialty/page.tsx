@@ -29,7 +29,7 @@ export default async function SpecialtyPage({ params, searchParams }: { params: 
       <>
         <Back href={isMe ? "/app/doctors" : `/app/person/${id}`} />
         <Head title="Page for one specialty" sub="Only the papers you pick, on one clear page." />
-        <ExtraClosed why={closed} extra="specialty_page" comes="A page for one specialty comes" name={name}>The full page for a doctor stays open on every plan.</ExtraClosed>
+        <ExtraClosed why={closed} extra="specialty_page" comes="A page for one specialty comes" name={name} from={person.from}>The full page for a doctor stays open on every plan.</ExtraClosed>
         <Link className="btn outline" href={`/app/person/${id}/summary`}>Open the full page</Link>
       </>
     );

@@ -97,7 +97,7 @@ export default async function Care({ params, searchParams }: {
       </section>
 
       {closed && (
-        <ExtraClosed why={closed} extra="support_plan" comes="A support plan comes" name={name}>
+        <ExtraClosed why={closed} extra="support_plan" comes="A support plan comes" name={name} from={p.from}>
           {all.length ? "Everything already written stays here. You can read it, delete it, and put it on a page for school." : "Allergies, medicines and the emergency card stay open on every plan."}
         </ExtraClosed>
       )}

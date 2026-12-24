@@ -27,7 +27,7 @@ export default async function Results({ params, searchParams }: { params: Promis
   const tests = byTest((data as LabValue[]).map((v) => ({ ...v, value: v.value === null ? null : Number(v.value) })));
   const closed = canEdit ? await closedExtra(id, "results_over_time") : null;
   const closedNote = closed && (
-    <ExtraClosed why={closed} extra="results_over_time" comes="Results over time come" name={firstName(person.full_name)}>
+    <ExtraClosed why={closed} extra="results_over_time" comes="Results over time come" name={firstName(person.full_name)} from={person.from}>
       {tests.length ? "Everything already written stays here. You can read it and delete it." : "Your lab papers stay in your history on every plan."}
     </ExtraClosed>
   );
