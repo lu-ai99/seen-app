@@ -1,12 +1,13 @@
 import Link from "next/link";
-import { X } from "lucide-react";
-import { Back, Fact, Head, Message } from "@/components/ui";
+import { Image as ImageIcon, X } from "lucide-react";
+import { Back, Fact, Head, Message, Tile } from "@/components/ui";
 import { Submit } from "@/components/buttons";
 import { PrivateSelect } from "@/components/fields";
 import { getPerson, photoUrl, requireFamily, saysMe } from "@/lib/family";
 import { firstName } from "@/lib/names";
 import { BLOOD_TYPES, formatDate, partLabel, todayIso } from "@/lib/constants";
 import { ProfilePhoto } from "./ProfilePhoto";
+import { saveInsurance } from "../../../care-actions";
 import { addAllergy, addCondition, addGrowth, addMedication, removeItem, updatePerson } from "../../../actions";
 
 export const metadata = { title: "Profile" };
@@ -75,14 +76,16 @@ export default async function Profile({ params, searchParams }: {
     );
   }
 
-  const [allergies, meds, conditions, sizes, photo] = await Promise.all([
+  const [allergies, meds, conditions, sizes, photo, details, pictures] = await Promise.all([
     supabase.from("allergies").select("*").eq("person_id", id).order("created_at"),
     supabase.from("medications").select("*").eq("person_id", id).eq("is_current", true).order("created_at"),
     supabase.from("conditions").select("*").eq("person_id", id).order("created_at"),
     supabase.from("growth_measurements").select("height_cm, weight_kg").eq("person_id", id).order("measured_on", { ascending: false }).order("created_at", { ascending: false }),
     photoUrl(id),
+    supabase.from("person_details").select("insurance_number, agreed_how, agreed_on").eq("person_id", id).maybeSingle(),
+    supabase.from("health_pictures").select("id", { count: "exact", head: true }).eq("person_id", id),
   ]);
-  if (allergies.error || meds.error || conditions.error || sizes.error) throw new Error("Could not load the profile");
+  if (allergies.error || meds.error || conditions.error || sizes.error || details.error) throw new Error("Could not load the profile");
   const personId = <input type="hidden" name="person_id" value={id} />;
   const none = "Not recorded";
   const height = sizes.data.find((m) => m.height_cm)?.height_cm;
@@ -154,7 +157,19 @@ export default async function Profile({ params, searchParams }: {
         <div className="stack tight">
           <Fact label="Who to call in an emergency">{[p.emergency_contact_name, p.emergency_contact_phone].filter(Boolean).join("\n") || none}</Fact>
           {p.emergency_notes && <Fact label="Good to know in an emergency">{p.emergency_notes}</Fact>}
+          {canEdit && <Fact label="Insurance number">{details.data?.insurance_number ?? none}</Fact>}
+          {details.data?.agreed_how && <Fact label="How they agreed to this record">{details.data.agreed_how}{details.data.agreed_on ? `, ${formatDate(details.data.agreed_on)}` : ""}</Fact>}
         </div>
+        {canEdit && (
+          <details><summary className="link">{details.data?.insurance_number ? "Change the insurance number" : "Add an insurance number"}</summary>
+            <form action={saveInsurance} className="stack">{personId}
+              <label className="field"><span>Insurance number</span><input name="insurance_number" maxLength={100} defaultValue={details.data?.insurance_number ?? ""} /></label>
+              <p className="small muted">It stays off the emergency card, every page and every link.</p>
+              <Submit>Save</Submit>
+            </form>
+          </details>
+        )}
+        {(canEdit || !!pictures.count) && <Tile href={`/app/person/${id}/pictures`} wide icon={ImageIcon} title="Health pictures" sub={pictures.count ? `${pictures.count} kept` : "A rash, a swelling, anything to show a doctor"} />}
       </section>
       {canEdit && <Link className="btn" href={`/app/person/${id}/profile?edit=1`}>Edit details</Link>}
     </>

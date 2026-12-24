@@ -5,7 +5,7 @@ import { Back, Head, Message, Point } from "@/components/ui";
 import { SendLink, Submit } from "@/components/buttons";
 import { DayChips } from "@/components/fields";
 import { getPerson, requireFamily, siteOrigin } from "@/lib/family";
-import { LINK_SECTIONS, PRIVATE_PARTS, formatDate } from "@/lib/constants";
+import { LINK_SECTIONS, PAPER_PARTS, formatDate } from "@/lib/constants";
 import { getLimits } from "@/lib/plan";
 import { PlanFull } from "@/components/PlanFull";
 import { createShareLink, revokeShareLink } from "../../../actions";
@@ -34,7 +34,7 @@ export default async function SharePage({ params, searchParams }: {
   if (loadError) throw new Error("Could not load your links");
   const plan = chosen === "summary" ? await getLimits() : null;
   const full = !!plan && plan.max_links !== null && links.length >= plan.max_links;
-  const parts = PRIVATE_PARTS.filter((p) => !p.women || person.sex !== "male");
+  const parts = PAPER_PARTS.filter((p) => !p.women || person.sex !== "male");
   const link = links.find((l) => l.id === linkId);
   const stop = (l: { id: string }, className: string, label: string) => (
     <form action={revokeShareLink}>

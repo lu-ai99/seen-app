@@ -115,6 +115,21 @@ export async function photoUrl(personId: string, seconds = 600) {
   return (await bucket.createSignedUrl(`${folder}/${data[0].name}`, seconds)).data?.signedUrl ?? null;
 }
 
+/** The women's health parts this person switched on. Nobody else can read this. */
+export const womenParts = cache(async () => {
+  const { supabase, user } = await requireFamily();
+  const { data, error } = await supabase.from("profiles").select("women_parts").eq("user_id", user.id).maybeSingle();
+  if (error) throw new Error("Could not load your choices");
+  return (data?.women_parts ?? []) as string[];
+});
+
+/** Switches one on, for example when a due date is added. */
+export async function switchOnWomenPart(part: string) {
+  const { supabase, user } = await requireFamily();
+  const on = await womenParts();
+  if (!on.includes(part)) await supabase.from("profiles").upsert({ user_id: user.id, women_parts: [...on, part] });
+}
+
 export type Member = { user_id: string; display_name: string | null; email: string; role: string };
 
 /** The other people in this family, and who can open the records I look after. */

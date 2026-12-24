@@ -58,7 +58,11 @@ export default async function NewPerson({ searchParams }: { searchParams: Promis
         {!child && <label className="field"><span>Country they live in</span><input name="home_country" /></label>}
         <Point icon={CircleCheck} title="Nothing to set up again">Your account and family are ready</Point>
         <Point icon={Lock} title="Only you can see it">{child ? "You can add the other parent or a helper afterwards" : "Until you share it with someone"}</Point>
-        {parent && <label className="tick"><input type="checkbox" required /><span>They agreed that I keep this record.</span></label>}
+        {parent && (
+          <fieldset><legend>How did they agree?</legend>
+            <div className="chips">{["They told me", "They wrote it down", "I decide for them by law"].map((a) => <label key={a} className="chip"><input type="radio" name="agreed_how" value={a} required />{a}</label>)}</div>
+          </fieldset>
+        )}
         <Submit>Start the record</Submit>
       </form>
     </>

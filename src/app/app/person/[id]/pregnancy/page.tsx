@@ -81,7 +81,7 @@ export default async function PregnancyPage({ params, searchParams }: {
           <p>{isMe ? "" : `${firstName(person.full_name)}. `}Due {formatDate(pg.due_date)}. {now.trimesterName} trimester.</p>
         </section>
       ) : (
-        <Head title={pg.status === "born" ? "A pregnancy, kept" : "It is closed"} sub={pg.status === "born" ? "Closed when the baby arrived. The papers stay here." : "The records are kept in the history. Only your family sees them."} />
+        <Head title={pg.status === "born" ? "A pregnancy, kept" : "It is closed"} sub={pg.status === "born" ? "Closed when the baby arrived. The papers stay here." : "The records are kept in the history. Only you see them, unless you share them."} />
       )}
       <Message error={error} saved={saved && "Saved."} />
 
@@ -117,7 +117,7 @@ export default async function PregnancyPage({ params, searchParams }: {
       )}
 
       <div className="tiles">
-        <Tile href="/app/family" wide tone="midnight" icon={Eye} title="Who can see this" sub="Everyone you invited to your family" />
+        <Tile href="/app/family" wide tone="midnight" icon={Eye} title="Who can see this" sub="Only you, unless you share it" />
         {canEdit && active && <Tile href={`/app/person/${id}/pregnancy/birth?id=${pg.id}`} tone="lime" icon={Baby} title="The baby has arrived" sub="Start the baby’s own record" />}
         {canEdit && active && <Tile href={`${page}&close=1`} icon={Archive} title="Close this pregnancy" sub="No reason needed" />}
         {pg.status === "born" && pg.baby_person_id && <Tile href={`/app/person/${pg.baby_person_id}`} wide tone="lime" icon={Baby} title="Open the baby’s record" />}

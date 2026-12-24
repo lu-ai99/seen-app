@@ -2,6 +2,8 @@ import Link from "next/link";
 import { Back } from "@/components/ui";
 import { EmergencyCard } from "@/components/EmergencyCard";
 import { PrintButton } from "@/components/buttons";
+import { SaveOnPhone } from "@/components/SaveOnPhone";
+import { firstName } from "@/lib/names";
 import { getPerson, requireFamily } from "@/lib/family";
 
 export const metadata = { title: "Emergency card" };
@@ -38,6 +40,7 @@ export default async function EmergencyPage({ params, searchParams }: { params: 
             {canEdit && <Link className="btn outline" href={`/app/person/${id}/share?kind=emergency`}>Share this card</Link>}
             <PrintButton />
           </div>
+          <SaveOnPhone title={`${firstName(person.full_name)}’s emergency card`} />
           {canEdit && <Link className="btn outline" href={`/app/person/${id}/profile`}>Change the details</Link>}
         </div>
       </EmergencyCard>

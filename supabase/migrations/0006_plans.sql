@@ -15,7 +15,7 @@
 
 begin;
 
--- Run it after 0005, so its new tables are covered too.
+-- Run it after 0005, so its new tables are covered too. 0007 may come before or after; on the live database it came first.
 
 -- ---------- 1. Tables ----------
 create table public.plans (

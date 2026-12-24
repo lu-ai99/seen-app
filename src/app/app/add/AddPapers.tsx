@@ -11,7 +11,7 @@ import { addRecord } from "../actions";
 const MAX = 10 * 1024 * 1024;
 
 type Props = {
-  familyId: string; personId: string; type?: string; pregnancyId?: string; doctors: DoctorOption[]; 
+  familyId: string; personId: string; type?: string; pregnancyId?: string; part?: string; doctors: DoctorOption[];
   /** room: how many more papers fit in the plan. -1 when the plan does not cover this person, empty when there is no limit. */
   people: { id: string; name: string; room: number | null }[];
 };
@@ -41,7 +41,7 @@ function Thumb({ file, number, onRemove }: { file: File; number: number; onRemov
 }
 
 /** Gather one or more papers, then say what each one is before it is saved. */
-export function AddPapers({ familyId, personId, type, pregnancyId, doctors, people }: Props) {
+export function AddPapers({ familyId, personId, type, pregnancyId, part, doctors, people }: Props) {
   const [picked, setPicked] = useState<{ id: string; file: File }[]>([]);
   const [queue, setQueue] = useState<(File | null)[]>([]);
   const [saved, setSaved] = useState(0);
@@ -129,7 +129,7 @@ export function AddPapers({ familyId, personId, type, pregnancyId, doctors, peop
           <label className="field"><span>What it says</span><textarea name="notes" placeholder="Copy the numbers or the dose exactly as printed" /></label>
           <DoctorSelect doctors={doctors} />
           <SpecialtySelect value={pregnancyId ? "Gynaecologist" : null} />
-          <PrivateSelect />
+          <PrivateSelect value={part} />
           <div className="two">
             <label className="field"><span>Clinic or lab</span><input name="provider" /></label>
             <label className="field"><span>Country</span><input name="country" /></label>
@@ -158,7 +158,7 @@ export function AddPapers({ familyId, personId, type, pregnancyId, doctors, peop
       )}
       {problem}
       {paused && <PlanFull title={`Nothing new for ${chosen?.name === "Me" ? "you" : chosen?.name} right now`}>Your plan does not cover this person. You can still see, download and delete everything, and allergies and medicines can always be added.</PlanFull>}
-      {noRoom && <PlanFull title="Your plan is full of papers">Every paper is still here. You can still type details without a photo, or delete a paper you no longer need.</PlanFull>}
+      {noRoom && <PlanFull title="Your plan is full of papers">Every paper is still here. You can still type details without a photo, or make room: delete a paper, then choose “Delete for good” in My data.</PlanFull>}
       {room !== null && room > 0 && <p className="note">{room === 1 ? "There is room for 1 more paper in your plan." : `There is room for ${room} more papers in your plan.`}</p>}
       {!paused && !noRoom && <div className="stack tight">
         <label className={`camera teal${picked.length ? " short" : ""}`}><Camera aria-hidden />{picked.length ? "Take another photo" : "Take photos"}
