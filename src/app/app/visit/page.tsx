@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { Back, Head, Message } from "@/components/ui";
 import { Submit } from "@/components/buttons";
 import { DoctorSelect, SpecialtySelect } from "@/components/fields";
-import { pickPerson, requireFamily } from "@/lib/family";
+import { pickName, pickPerson, requireFamily } from "@/lib/family";
 import { firstName } from "@/lib/names";
 import { clock, readVisitNotes, todayIso } from "@/lib/constants";
 import { saveVisit } from "../actions";
@@ -11,11 +11,11 @@ export const metadata = { title: "Prepare a visit" };
 
 export default async function Visit({ searchParams }: { searchParams: Promise<{ person?: string; id?: string; doctor?: string; specialty?: string; part?: string; error?: string }> }) {
   const { person: asked, id, doctor, specialty, part, error } = await searchParams;
-  const { supabase, familyId, user } = await requireFamily();
+  const { supabase, user } = await requireFamily();
   const { person, people, me, isMe } = await pickPerson(asked, (p) => p.canEdit);
   if (!person) redirect("/app");
   const [{ data: doctors }, { data: visit }] = await Promise.all([
-    supabase.from("doctors").select("id, name, specialty").eq("family_id", familyId).order("name"),
+    supabase.from("doctors").select("id, name, specialty").order("name"),
     id ? supabase.from("records").select("*").eq("id", id).eq("person_id", person.id).eq("type", "visit").maybeSingle() : Promise.resolve({ data: null }),
   ]);
   const { data: reminder } = visit ? await supabase.from("reminders").select("minutes_before").eq("record_id", visit.id).eq("user_id", user.id).maybeSingle() : { data: null };
@@ -29,11 +29,11 @@ export default async function Visit({ searchParams }: { searchParams: Promise<{ 
       <form action={saveVisit} className="stack">
         {people.length > 1 && !visit ? (
           <label className="field"><span>Who is it for?</span>
-            <select name="person_id" defaultValue={person.id}>{people.map((p) => <option key={p.id} value={p.id}>{p.id === me?.id ? "Me" : p.full_name}</option>)}</select>
+            <select name="person_id" defaultValue={person.id}>{people.map((p) => <option key={p.id} value={p.id}>{pickName(p, me)}</option>)}</select>
           </label>
         ) : <input type="hidden" name="person_id" value={person.id} />}
         {visit && <input type="hidden" name="id" value={visit.id} />}
-        <DoctorSelect doctors={doctors ?? []} value={visit?.doctor_id ?? doctor} />
+        <DoctorSelect doctors={doctors ?? []} value={visit ? visit.doctor_id ?? doctors?.find((d) => d.name === visit.title)?.id : doctor} />
         <SpecialtySelect value={visit?.specialty ?? specialty} />
         {part && !visit && <input type="hidden" name="part" value={part} />}
         <div className="two">

@@ -9,7 +9,7 @@ export const metadata = { title: "Me" };
 
 export default async function Me({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
-  const { supabase, user, canAdd, displayName } = await requireFamily();
+  const { supabase, user, canAdd, canInviteFor, displayName } = await requireFamily();
   const { me } = await getPeople();
   const [{ data: allergies }, { data: conditions }, { data: meds }, { data: pregnancy }, { access }] = await Promise.all([
     supabase.from("allergies").select("substance").eq("person_id", me?.id ?? "").order("created_at"),
@@ -41,11 +41,11 @@ export default async function Me({ searchParams }: { searchParams: Promise<{ err
           </div>
         </>
       )}
-      {(canAdd || expecting) && (
+      {(canAdd || canInviteFor(me) || expecting) && (
         <section className="section">
           <h2>Add someone when you are ready</h2>
           <div className="tiles">
-            {canAdd && <Tile href="/app/family/partner" icon={UserPlus} title="My partner" sub="With an invitation" />}
+            {canInviteFor(me) && <Tile href="/app/family/partner" icon={UserPlus} title="My partner" sub="With an invitation" />}
             {canAdd && <Tile href="/app/people/new?kind=child" tone="lime" icon={Baby} title="My child" sub="A separate record" />}
             {expecting && <Tile href={`/app/person/${me.id}/pregnancy/new`} tone="lilac" icon={Baby} title="I am expecting a baby" sub="Start with the due date" />}
             {canAdd && <Tile href="/app/people/new?kind=parent" wide={!expecting} tone="tint" icon={HandHeart} title="A parent I care for" sub="With their agreement" />}

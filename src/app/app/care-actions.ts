@@ -29,7 +29,7 @@ async function person(id: string, path: string, who: "edit" | "note" | "see" = "
   const { people, me } = await getPeople();
   const p = people.find((x) => x.id === id) ?? failed(path, "We could not find that person.");
   if (who !== "see" && !p.canEdit && !(who === "note" && p.access === "helper")) failed(path, "You can read this record, but not change it.");
-  return { ...family, person: p, isMe: p.id === me?.id, row: { family_id: family.familyId, person_id: p.id } };
+  return { ...family, person: p, isMe: p.id === me?.id, row: { family_id: p.family_id, person_id: p.id } };
 }
 
 // ---------- Notes ----------
@@ -195,12 +195,13 @@ export async function changeReminder(formData: FormData) {
 
 /** Called after the file has gone to private storage. */
 export async function addPicture(formData: FormData): Promise<{ error?: string }> {
-  const { supabase, familyId } = await requireFamily();
+  const { supabase } = await requireFamily();
   const id = need(formData, "person_id"), file_path = need(formData, "file_path");
-  if (!(await getPeople()).people.some((p) => p.id === id && p.canEdit)) return { error: "You can read this record, but not change it." };
+  const about = (await getPeople()).people.find((p) => p.id === id && p.canEdit);
+  if (!about) return { error: "You can read this record, but not change it." };
   const title = str(formData, "title", 200);
   if (!title) return { error: "Say in a few words what it shows." };
-  const { error } = await supabase.from("health_pictures").insert({ family_id: familyId, person_id: id, file_path, title, taken_on: date(formData, "taken_on") });
+  const { error } = await supabase.from("health_pictures").insert({ family_id: about.family_id, person_id: id, file_path, title, taken_on: date(formData, "taken_on") });
   if (error) return { error: "That was not saved. Please try again." };
   revalidatePath("/app", "layout");
   return {};
@@ -218,12 +219,13 @@ export async function removePicture(formData: FormData) {
 
 /** Another page of a paper that is already kept. */
 export async function addPaperPage(formData: FormData): Promise<{ error?: string }> {
-  const { supabase, familyId } = await requireFamily();
+  const { supabase } = await requireFamily();
   const id = need(formData, "record_id");
   const { data: record } = await supabase.from("records").select("person_id").eq("id", id).maybeSingle();
-  if (!record || !(await getPeople()).people.some((p) => p.id === record.person_id && p.canEdit)) return { error: "You can read this record, but not change it." };
+  const about = (await getPeople()).people.find((p) => p.id === record?.person_id && p.canEdit);
+  if (!about) return { error: "You can read this record, but not change it." };
   const { data: last } = await supabase.from("record_papers").select("position").eq("record_id", id).order("position", { ascending: false }).limit(1);
-  const { error } = await supabase.from("record_papers").insert({ family_id: familyId, person_id: record.person_id, record_id: id, file_path: need(formData, "file_path"), position: Math.min(50, (last?.[0]?.position ?? 1) + 1) });
+  const { error } = await supabase.from("record_papers").insert({ family_id: about.family_id, person_id: about.id, record_id: id, file_path: need(formData, "file_path"), position: Math.min(50, (last?.[0]?.position ?? 1) + 1) });
   if (error) return { error: "That was not saved. Please try again." };
   revalidatePath("/app", "layout");
   return {};

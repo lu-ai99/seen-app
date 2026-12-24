@@ -3,8 +3,7 @@ import { notFound } from "next/navigation";
 import { Phone } from "lucide-react";
 import { Back, Head, Message, RecordRow, type RecordRowData } from "@/components/ui";
 import { Submit } from "@/components/buttons";
-import { getPeople, requireFamily } from "@/lib/family";
-import { firstName } from "@/lib/names";
+import { getPeople, requireFamily, shortName } from "@/lib/family";
 import { formatDate, isMentalHealth, specialtyName } from "@/lib/constants";
 import { deleteDoctor } from "../../actions";
 
@@ -13,15 +12,15 @@ export const metadata = { title: "Doctor" };
 export default async function DoctorPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string; error?: string }> }) {
   const { id } = await params;
   const { saved, error } = await searchParams;
-  const { supabase, familyId, user } = await requireFamily();
+  const { supabase, user } = await requireFamily();
   const [{ data: d }, { data: records }] = await Promise.all([
-    supabase.from("doctors").select("*").eq("id", id).eq("family_id", familyId).maybeSingle(),
+    supabase.from("doctors").select("*").eq("id", id).maybeSingle(),
     supabase.from("records").select("id, type, title, record_date, country, person_id").eq("doctor_id", id).order("record_date", { ascending: false, nullsFirst: false }),
   ]);
   if (!d) notFound();
   const { people, me } = await getPeople();
   const rows = (records ?? []) as (RecordRowData & { person_id: string })[];
-  const who = (pid: string) => (people.length > 1 ? (pid === me?.id ? "Me" : firstName(people.find((p) => p.id === pid)?.full_name ?? "")) : undefined);
+  const who = (pid: string) => (people.length > 1 ? (pid === me?.id ? "Me" : shortName(people.find((p) => p.id === pid))) : undefined);
 
   return (
     <>
