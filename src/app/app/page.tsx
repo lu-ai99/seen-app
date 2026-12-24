@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { Baby, Backpack, BriefcaseMedical, CircleUser, HandHeart, Plane, Share, ShieldCheck, Users } from "lucide-react";
 import { AddLink, Leaf, Logo, Message, Tile, TYPE_LOOK, type Tone } from "@/components/ui";
-import { getPeople, isChild, isParent, requireFamily, saysMe, type Person } from "@/lib/family";
+import { getPeople, isChild, isParent, requireFamily, saysMe, shortName, womenParts, type Person } from "@/lib/family";
 import { firstName } from "@/lib/names";
-import { RECORD_TYPES, ageInYears, formatDate, isPlanned, nameWithAge, pregnancyProgress, specialtyName, todayIso } from "@/lib/constants";
+import { Today } from "@/components/Today";
+import { clock, daysFrom, RECORD_TYPES, ageInYears, formatDate, isPlanned, nameWithAge, pregnancyProgress, specialtyName, todayIso } from "@/lib/constants";
 
 const TONES: Tone[] = ["tint", "lime", "lilac", "teal"];
 
@@ -15,30 +16,38 @@ function personTile(p: Person, i: number, wide: boolean) {
   const age = ageInYears(p.birth_date);
   const sub = child ? "Growth, vaccinations and school page" : isParent(p) ? "Their own record, kept by your family" : (!saysMe(p) && p.relationship) || "Their own record";
   const icon = child ? (age !== null && age >= 5 ? Backpack : Baby) : isParent(p) ? HandHeart : CircleUser;
-  return <Tile key={p.id} href={`/app/person/${p.id}`} title={nameWithAge(p.full_name, p.birth_date)} sub={sub} icon={icon} tone={TONES[i % TONES.length]} wide={wide} />;
+  return <Tile key={p.id} href={`/app/person/${p.id}`} title={nameWithAge(p.full_name, p.birth_date)} sub={p.from ?? sub} icon={icon} tone={TONES[i % TONES.length]} wide={wide} />;
 }
 
-export default async function Home({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  const { error } = await searchParams;
-  const { supabase, familyId, familyName, canAdd, displayName } = await requireFamily();
+export default async function Home({ searchParams }: { searchParams: Promise<{ joined?: string; error?: string }> }) {
+  const { joined, error } = await searchParams;
+  const { supabase, home, canAdd, displayName } = await requireFamily();
   const { me, others, children } = await getPeople();
   const today = todayIso();
-  const [pregnancies, records] = await Promise.all([
-    supabase.from("pregnancies").select("id, person_id, due_date").eq("family_id", familyId).eq("status", "active").order("created_at", { ascending: false }),
+  const yesterday = daysFrom(today, -1), soon = daysFrom(today, 2);
+  const looksAfter = [me, ...others].filter((p) => p?.canEdit).map((p) => p!.id);
+  const [pregnancies, records, women, reminders, taken, visits] = await Promise.all([
+    supabase.from("pregnancies").select("id, person_id, due_date").eq("status", "active").order("created_at", { ascending: false }),
     me ? supabase.from("records").select("id, type, title, record_date, specialty").eq("person_id", me.id) : Promise.resolve({ data: [], error: null }),
+    womenParts(),
+    supabase.from("reminders").select("*, medications(is_current)").eq("kind", "medicine").eq("is_on", true).lte("starts_on", soon),
+    supabase.from("care_notes").select("person_id, title, happened_on, happened_at").eq("kind", "medicine").gte("happened_on", yesterday).order("created_at"),
+    supabase.from("records").select("id, person_id, title, record_date, visit_time").eq("type", "visit").in("person_id", looksAfter).gte("record_date", yesterday).lte("record_date", soon).order("record_date"),
   ]);
+  if (reminders.error || taken.error || visits.error) throw new Error("Could not load today");
+  const names = Object.fromEntries(others.map((p) => [p.id, shortName(p)]));
   if (pregnancies.error || records.error) throw new Error("Could not load your home");
   const mine = records.data ?? [];
   const next = mine.filter((r) => isPlanned(r, today)).sort((a, b) => (a.record_date! < b.record_date! ? -1 : 1))[0];
   const count = (type: string) => mine.filter((r) => r.type === type && !isPlanned(r, today)).length;
-  const myPregnancy = (pregnancies.data ?? []).find((p) => p.person_id === me?.id);
+  const myPregnancy = (pregnancies.data ?? []).find((p) => p.person_id === me?.id && women.includes("pregnancy"));
   const progress = myPregnancy && pregnancyProgress(myPregnancy.due_date);
   const name = firstName(displayName ?? me?.full_name ?? "");
 
   return (
     <>
-      <header className="hello"><h1>{name ? `Hi ${name}` : familyName}</h1><Logo /></header>
-      <Message error={error} />
+      <header className="hello"><h1>{name ? `Hi ${name}` : home.name}</h1><Logo /></header>
+      <Message error={error} saved={joined && "You joined. What they share with you shows here, under My family."} />
 
       {me && (
         <section className="hero midnight">
@@ -54,7 +63,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
             <>
               <Leaf color="#00C4A7" />
               <span className="over">Your next visit</span>
-              <h2>{next.title}</h2>
+              <h2 className={(next.title).length > 11 ? "long" : undefined}>{next.title}</h2>
               <p>{formatDate(next.record_date, true)}</p>
               <Link className="btn" href={`/app/visit?person=${me.id}&id=${next.id}`}>Prepare this visit</Link>
             </>
@@ -77,6 +86,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
           )}
         </section>
       )}
+
+      <Today reminders={reminders.data.filter((r) => !r.medication_id || (r.medications as { is_current: boolean } | null)?.is_current)} taken={taken.data} names={names}
+        canWrite={[me, ...others].filter((p) => p && (p.canEdit || p.access === "helper")).map((p) => p!.id)}
+        visits={visits.data.map((v) => ({ id: v.id, title: v.title, day: v.record_date!, time: clock(v.visit_time), whose: names[v.person_id] ?? "" }))} />
 
       {(others.length > 0 || !me) && (
         <section className="section">

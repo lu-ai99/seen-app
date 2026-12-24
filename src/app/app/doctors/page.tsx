@@ -15,8 +15,8 @@ const LOOK: Record<string, { tone: Tone; icon: LucideIcon }> = {
 
 export default async function Doctors({ searchParams }: { searchParams: Promise<{ removed?: string }> }) {
   const { removed } = await searchParams;
-  const { supabase, familyId } = await requireFamily();
-  const { data, error } = await supabase.from("doctors").select("id, name, specialty, records(count)").eq("family_id", familyId).order("name");
+  const { supabase } = await requireFamily();
+  const { data, error } = await supabase.from("doctors").select("id, name, specialty, records(count)").order("name");
   if (error) throw new Error("Could not load your doctors");
   const doctors = (data ?? []) as unknown as { id: string; name: string; specialty: string | null; records: { count: number }[] }[];
 

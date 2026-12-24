@@ -21,7 +21,7 @@ export function TripDetails() {
             {!moving && <label className="field"><span>Until</span><input type="date" value={until} min={from || undefined} onChange={(e) => setUntil(e.target.value)} /></label>}
           </div>
           <label className="switch">I am moving there<input type="checkbox" checked={moving} onChange={(e) => setMoving(e.target.checked)} /></label>
-          <p className="small muted">This is for the page you print. SEEN does not keep it.</p>
+          <p className="small muted">This goes on the page you print or save. SEEN does not keep it.</p>
         </div>
       </details>
       {trip && <Fact label="My trip" tone="lime">{trip}</Fact>}

@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import { Fact, Head } from "@/components/ui";
 import { DayChips } from "@/components/fields";
 import { PrintButton, Submit } from "@/components/buttons";
@@ -7,29 +8,22 @@ import { createShareLink } from "../../../actions";
 
 type Part = { key: string; label: string; text: string };
 
-/** Pick what the school needs, then send a link or print it. The two answers typed for printing are never saved. */
+/** Pick what the school needs, then send a link or print it. */
 export function SchoolPage({ name, title, madeBy, parts, personId, canShare }: {
   name: string; title: string; madeBy: string; parts: Part[]; personId: string; canShare: boolean;
 }) {
-  const [off, setOff] = useState<string[]>([]);
-  const [support, setSupport] = useState("");
-  const [hardDay, setHardDay] = useState("");
+  // The support plan says the most about a child, so it starts switched off
+  const [off, setOff] = useState<string[]>(["support"]);
   const [printing, setPrinting] = useState(false);
   const picked = parts.filter((p) => !off.includes(p.key));
   const go = (to: boolean) => { setPrinting(to); window.scrollTo(0, 0); };
 
   if (printing) {
-    const shown = [...picked, { key: "support", label: "Support plan", text: support.trim() }, { key: "hard", label: "What helps on a hard day", text: hardDay.trim() }].filter((p) => p.text);
     return (
       <>
-        <div className="stack no-print">
-          <label className="field"><span>Support plan</span><textarea value={support} onChange={(e) => setSupport(e.target.value)} placeholder="Leave empty if there is none" /></label>
-          <label className="field"><span>What helps on a hard day</span><textarea value={hardDay} onChange={(e) => setHardDay(e.target.value)} placeholder="For example, a quiet room" /></label>
-          <p className="small muted">SEEN does not keep these two answers. They are only on the page you print.</p>
-        </div>
         <Head title={title} sub={madeBy} />
         <div className="stack tight">
-          {shown.map((p, i) => <Fact key={p.key} label={p.label} tone={p.key === "allergies" ? "midnight" : i % 2 ? "tint" : "grey"}>{p.text}</Fact>)}
+          {picked.map((p, i) => <Fact key={p.key} label={p.label} tone={p.key === "allergies" ? "midnight" : i % 2 ? "tint" : "grey"}>{p.text}</Fact>)}
         </div>
         <p className="small muted">This page shows only what {name}’s family chose. Not medical advice.</p>
         <div className="stack push no-print">
@@ -52,6 +46,7 @@ export function SchoolPage({ name, title, madeBy, parts, personId, canShare }: {
             </label>
           ))}
         </div>
+        {canShare && !parts.some((p) => p.key === "support") && <Link className="link" href={`/app/person/${personId}/care/support`}>Write a support plan first</Link>}
         {canShare && <><DayChips value={30} /><Submit busy="Making it">Make the link</Submit></>}
         <button type="button" className={canShare ? "btn outline" : "btn"} disabled={!picked.length} onClick={() => go(true)}>Print it instead</button>
       </form>

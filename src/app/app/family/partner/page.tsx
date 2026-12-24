@@ -2,15 +2,16 @@ import { redirect } from "next/navigation";
 import { Clock, Lock } from "lucide-react";
 import { Back, Head, Message, Point } from "@/components/ui";
 import { Submit } from "@/components/buttons";
-import { requireFamily } from "@/lib/family";
+import { getPeople, requireFamily } from "@/lib/family";
 import { createInvite } from "../../actions";
 
 export const metadata = { title: "Invite my partner" };
 
 export default async function Partner({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
-  const { canAdd } = await requireFamily();
-  if (!canAdd) redirect("/app/family");
+  const { home, canInviteFor } = await requireFamily();
+  const { me } = await getPeople();
+  if (me ? !canInviteFor(me) : !home.canAdd) redirect("/app/family");
   return (
     <>
       <Back href="/app/family" />

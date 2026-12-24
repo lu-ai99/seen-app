@@ -1,6 +1,6 @@
 import { Fact, Head } from "@/components/ui";
 import { firstName } from "@/lib/names";
-import { formatDate, isPlanned, isPrivate, nameWithAge, pregnancyProgress, readVisitNotes, specialtyName } from "@/lib/constants";
+import { type Period, periodText, formatDate, isPlanned, isPrivate, nameWithAge, pregnancyProgress, readVisitNotes, specialtyName } from "@/lib/constants";
 
 type Item = Record<string, string | null>;
 export type DoctorPageData = {
@@ -9,6 +9,7 @@ export type DoctorPageData = {
   allergies: Item[];
   medications: Item[];
   records: Item[];
+  periods?: Period[];
 };
 
 const join = (parts: (string | null | undefined | false)[]) => parts.filter(Boolean).join(", ");
@@ -71,6 +72,7 @@ export function DoctorPage({ data, preparedOn, pregnancyDue, includePrivate = fa
             }))}
           </Fact>
         )}
+        {!!data.periods?.length && <Fact label="Periods, as written down">{lines(data.periods.map((d) => `${formatDate(d.started_on)}: ${periodText(d)}`))}</Fact>}
         {vaccines.length > 0 && <Fact label="Vaccinations">{lines(vaccines.map(dated))}</Fact>}
         {sideEffect && <Fact label="Side effect I noticed">{sideEffect}</Fact>}
         {reason && <Fact label="Reason for this visit">{reason}</Fact>}

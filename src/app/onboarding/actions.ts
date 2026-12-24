@@ -15,9 +15,12 @@ export async function completeOnboarding(formData: FormData) {
   const who = formData.getAll("who").map(String);
 
   const { error: consentError } = await supabase.from("consents").upsert({ user_id: user.id, version: CONSENT_VERSION });
-  const { data: membership, error: readError } = await supabase.from("family_memberships")
-    .select("family_id, families(created_by)").eq("user_id", user.id).limit(1).maybeSingle();
+  const { data: memberships, error: readError } = await supabase.from("family_memberships")
+    .select("family_id, families(created_by)").eq("user_id", user.id).order("created_at");
   if (consentError || readError) fail("We could not save that. Please try again.");
+  // A family I started myself comes before one I was invited to, so an own record never lands in someone else's family by accident
+  const startedBy = (m: { families: unknown }) => (m.families as { created_by: string } | null)?.created_by;
+  const membership = memberships?.find((m) => startedBy(m) === user.id) ?? memberships?.[0];
 
   // The kinds of care a person chose, under the names the database already uses
   const modules = [["expecting", "pregnancy"], ["children", "baby"], ["parent", "parent"]].filter(([k]) => who.includes(k)).map(([, v]) => v);
@@ -29,8 +32,7 @@ export async function completeOnboarding(formData: FormData) {
   if (profileError) fail("We could not save that. Please try again.");
 
   let familyId = membership?.family_id as string | undefined;
-  const createdBy = (membership?.families as unknown as { created_by: string } | null)?.created_by;
-  const joining = !!familyId && createdBy !== user.id; // invited into someone else's family
+  const joining = !!membership && startedBy(membership) !== user.id; // invited into someone else's family
 
   if (!familyId) {
     const { data, error } = await supabase.rpc("create_family", { family_name: `${yourName}’s family`.slice(0, 120) });
@@ -51,6 +53,7 @@ export async function completeOnboarding(formData: FormData) {
     const due = text("due_date");
     if (who.includes("expecting") && due) {
       problems.push((await supabase.from("pregnancies").insert({ family_id: familyId, person_id: me.id, due_date: due })).error);
+      problems.push((await supabase.from("profiles").update({ women_parts: ["pregnancy"] }).eq("user_id", user.id)).error);
     }
     const others = [
       who.includes("children") && text("child_name") && { full_name: text("child_name"), relationship: "Child", birth_date: text("child_birth_date") },

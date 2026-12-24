@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { Back, Fact, Head } from "@/components/ui";
 import { PrintButton } from "@/components/buttons";
+import { SaveOnPhone } from "@/components/SaveOnPhone";
 import { getPerson, requireFamily } from "@/lib/family";
+import { firstName } from "@/lib/names";
 import { TripDetails } from "./TripDetails";
 import { formatDate, isPrivate, nameWithAge, todayIso } from "@/lib/constants";
 
@@ -22,7 +24,7 @@ export default async function Travel({ params }: { params: Promise<{ id: string 
   const yearAgo = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`;
   const records = recs.data.filter((r) => !isPrivate(r));
   const line = (r: (typeof records)[number]) => [r.title, r.record_date && formatDate(r.record_date), r.country].filter(Boolean).join(", ") + (r.notes && r.type !== "vaccine" ? `: ${r.notes}` : "");
-  const say = (list: string[]) => (list.length ? list.join("\n") : "None written down");
+  const say = (list: string[]) => (list.length ? list.join("\n") : "Not recorded");
   return (
     <>
       <Back href={isMe ? "/app" : `/app/person/${id}`} />
@@ -36,8 +38,9 @@ export default async function Travel({ params }: { params: Promise<{ id: string 
         <Fact label="Tests and scans, last 12 months">{say(records.filter((r) => ["lab", "imaging"].includes(r.type) && r.record_date && r.record_date >= yearAgo).map(line))}</Fact>
         {(p.emergency_contact_name || p.emergency_contact_phone) && <Fact label="Call">{[p.emergency_contact_name, p.emergency_contact_phone].filter(Boolean).join("\n")}</Fact>}
       </div>
-      <p className="note no-print">Papers stay in their original language for now. Print this page or save it as a PDF, so you have it without internet.</p>
+      <p className="note no-print">Papers stay in their original language for now. Once saved, this page opens without internet.</p>
       <div className="stack no-print">
+        <SaveOnPhone title={`${firstName(p.full_name)}’s travel page`} />
         <PrintButton />
         {canEdit && <Link className="btn outline" href={`/app/person/${id}/share?kind=emergency`}>Share my emergency card</Link>}
       </div>

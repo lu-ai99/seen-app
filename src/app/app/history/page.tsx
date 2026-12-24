@@ -34,8 +34,8 @@ export default async function History({ searchParams }: { searchParams: Promise<
 
   return (
     <>
-      <Head title={isMe ? `My ${word}` : `${firstName(person.full_name)}’s ${word}`} sub={vaccines ? "What was given, when and where." : "Every record, newest first."} />
-      <Message saved={deleted && "Deleted."} />
+      <Head title={isMe ? `My ${word}` : `${firstName(person.full_name)}’s ${word}`} sub={(person.from ? `${person.from}. ` : "") + (vaccines ? "What was given, when and where." : "Every record, newest first.")} />
+      <Message saved={deleted && "Deleted. You can bring it back for 30 days, in My data."} />
       {people.length > 1 && <PersonChips people={people} me={me} current={person.id} path="/app/history" />}
       <nav className="chips" aria-label="Kind of record">
         <Link className="chip" href={href()} aria-current={!kind ? "true" : undefined}>All</Link>

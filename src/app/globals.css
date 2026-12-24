@@ -38,6 +38,7 @@ svg { flex-shrink: 0; }
 .section { display: flex; flex-direction: column; gap: 12px; }
 .push { margin-top: auto; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.two > *, .two input { min-width: 0; }
 .head { display: flex; flex-direction: column; gap: 4px; }
 .head p, .muted { color: var(--slate); }
 .small { font-size: 14px; }
@@ -64,6 +65,7 @@ svg { flex-shrink: 0; }
 .hero .leaf { position: absolute; width: 112px; top: -20px; inset-inline-end: -16px; }
 .hero .over { display: block; font-size: 15px; font-weight: 600; color: var(--teal); padding-inline-end: 84px; }
 .hero h1, .hero h2 { font-size: 34px; font-weight: 800; line-height: 1.15; padding-inline-end: 72px; }
+.hero h2.long { font-size: min(30px, 7.4vw); hyphens: auto; }
 .hero h1 { font-size: 44px; margin-bottom: 8px; }
 .hero p { font-size: 15px; color: var(--mist); margin-top: 4px; }
 .hero.lilac .leaf { width: 92px; }
@@ -98,7 +100,7 @@ svg { flex-shrink: 0; }
 .link { display: inline-flex; align-items: center; gap: 6px; min-height: 48px; padding: 0; border: 0; background: none; font: inherit; font-weight: 700; color: var(--teal-ink); cursor: pointer; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chips.even { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
-.chip { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 4px 16px; border-radius: 999px; background: var(--grey); font-size: 15px; font-weight: 700; cursor: pointer; }
+.chip { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 4px 16px; border-radius: 999px; background: var(--grey); font-size: 15px; font-weight: 700; text-align: center; cursor: pointer; }
 .chip[aria-current], .chip:has(input:checked) { background: var(--midnight); color: #fff; }
 .chip input, .pick input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .chip:has(input:focus-visible), .pick:has(input:focus-visible) { outline: 3px solid var(--lilac-ink); outline-offset: 2px; }
@@ -113,7 +115,7 @@ svg { flex-shrink: 0; }
 .row-text span { font-size: 14px; font-weight: 400; line-height: 1.4; color: var(--slate); }
 .arrow { width: 20px; color: var(--slate); }
 .point { display: flex; align-items: center; gap: 16px; }
-.line { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; }
+.line { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 0; }
 .line + .line { border-top: 1px solid var(--mist); }
 
 /* ---------- Facts: label with a value ---------- */
@@ -134,7 +136,7 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea {
   width: 100%; min-height: 56px; padding: 12px 18px; border: 2px solid var(--slate); border-radius: 16px; background: #fff; color: var(--midnight); font: inherit;
 }
-input[type="date"] { appearance: none; -webkit-appearance: none; }
+input[type="date"], input[type="time"] { appearance: none; -webkit-appearance: none; }
 textarea { min-height: 112px; resize: vertical; }
 ::placeholder { color: var(--slate); opacity: 1; }
 .pick { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; padding: 12px 20px; border: 2px solid transparent; border-radius: 16px; background: var(--grey); font-weight: 700; cursor: pointer; }
@@ -145,6 +147,7 @@ textarea { min-height: 112px; resize: vertical; }
 .tick input { width: 24px; height: 24px; margin: 0; flex-shrink: 0; accent-color: var(--teal-ink); }
 .code-input { font-size: 26px !important; font-weight: 700 !important; letter-spacing: 8px; text-align: center; }
 details > summary { list-style: none; }
+details[open] > summary.btn { margin-bottom: 20px; }
 details > summary::-webkit-details-marker { display: none; }
 details[open] > summary { margin-bottom: 12px; }
 .url { font-size: 15px; font-weight: 700; user-select: all; }
@@ -205,6 +208,17 @@ body:has(.emergency) { background: var(--red); }
 .switch input:checked { background: var(--teal-ink); }
 .switch input:checked::before { margin-inline-start: 23px; }
 
+/* ---------- Notes, reminders, pictures ---------- */
+.icon-only { width: 48px; justify-content: center; flex-shrink: 0; }
+form:has(input[name="medicine"]) .other { display: none; }
+form:has(input[name="medicine"][value="other"]:checked) .other { display: block; }
+.btn.urgent { background: var(--red); color: #fff; }
+.emergency > .fact.white > div { font-size: 20px; }
+.ends { text-align: end; }
+.ends .link { min-height: 48px; }
+.picture { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+input[type="file"] { width: 100%; font: inherit; }
+
 /* ---------- Growth chart ---------- */
 .chart { width: 100%; height: auto; display: block; }
 
@@ -216,4 +230,37 @@ body:has(.emergency) { background: var(--red); }
   .fact > span { color: #000 !important; }
   .emergency { color: #000; }
 }
-@media (prefers-reduced-motion: no-preference) { .tile, .btn, .chip { transition: filter 0.15s; } }
+
+/* ---------- Motion ----------
+   Only as an answer to a tap, and only when the phone allows motion. Nothing on the emergency card moves. */
+.bottomnav { view-transition-name: menu; }
+::view-transition { pointer-events: none; }
+::view-transition-group(menu) { animation: none; z-index: 2; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .shell:not(:has(.emergency)) :is(.tile, .btn, .add, .chip, .pick, .back, .camera, .library) { transition: filter 0.15s, scale 0.35s cubic-bezier(0.2, 1.6, 0.4, 1), background-color 0.15s; }
+  .shell:not(:has(.emergency)) :is(.tile, .btn, .add, .chip, .pick, .back, .camera, .library):active { scale: 0.96; transition-duration: 0.08s; }
+  .switch input { transition: background-color 0.2s; }
+  .switch input::before { transition: margin 0.25s cubic-bezier(0.2, 1.4, 0.4, 1); }
+  .pick:has(input:checked) svg { animation: pop 0.3s cubic-bezier(0.2, 1.6, 0.4, 1); }
+  .message { animation: pop 0.35s cubic-bezier(0.2, 1.4, 0.4, 1); }
+  .bottomnav a[aria-current] svg { animation: pop 0.35s cubic-bezier(0.2, 1.6, 0.4, 1); }
+  details[open] > :not(summary) { animation: unfold 0.22s ease-out; }
+  .opening { animation: unfold 0.2s ease-out 0.4s backwards; } /* a quick screen never shows it */
+  .hero .leaf { transform-origin: 100% 0; animation: grow 0.7s cubic-bezier(0.2, 1.1, 0.3, 1); }
+}
+@keyframes pop { from { scale: 0.92; } }
+@keyframes unfold { from { opacity: 0; translate: 0 -8px; } }
+@keyframes grow { from { scale: 0.4; rotate: 20deg; } }
+
+/* Going from one screen to another */
+::view-transition-group(.deeper), ::view-transition-group(.back), ::view-transition-group(.soft) { animation: none; }
+::view-transition-old(.deeper), ::view-transition-old(.back), ::view-transition-old(.soft) { animation: leave 0.1s ease-in both; }
+::view-transition-new(.deeper), ::view-transition-new(.back), ::view-transition-new(.soft) { animation: arrive 0.28s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+::view-transition-new(.deeper) { --from: 36px; }
+::view-transition-new(.back) { --from: -36px; }
+@keyframes leave { to { opacity: 0; } }
+@keyframes arrive { from { opacity: 0; translate: var(--from, 0); } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}

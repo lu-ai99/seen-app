@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Baby, Backpack, BriefcaseMedical, CalendarPlus, CircleUser, FileText, HandHeart, Ruler, Share, Syringe } from "lucide-react";
+import { Apple, AlarmClock, Baby, Backpack, BriefcaseMedical, CalendarPlus, CircleUser, FileText, NotebookPen, Puzzle, HandHeart, Ruler, Share, Syringe } from "lucide-react";
 import { AddLink, Back, Fact, Head, Message, RecordRow, Tile } from "@/components/ui";
 import { getPerson, isChild, requireFamily, saysMe } from "@/lib/family";
 import { firstName } from "@/lib/names";
@@ -21,12 +21,14 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
   const page = full || person.access === "page";
   const name = firstName(person.full_name);
 
-  const [allergies, meds, records, growth, pregnancies] = await Promise.all([
+  const [allergies, meds, records, growth, pregnancies, support, notes] = await Promise.all([
     supabase.from("allergies").select("substance").eq("person_id", id).order("created_at"),
     supabase.from("medications").select("local_name").eq("person_id", id).eq("is_current", true).order("created_at"),
     supabase.from("records").select("id, type, title, record_date, country").eq("person_id", id).order("record_date", { ascending: false, nullsFirst: false }),
     supabase.from("growth_measurements").select("weight_kg, height_cm").eq("person_id", id).order("measured_on", { ascending: false }).limit(1),
     supabase.from("pregnancies").select("id, due_date, status").eq("person_id", id).order("created_at", { ascending: false }),
+    supabase.from("health_entries").select("id", { count: "exact", head: true }).eq("person_id", id).eq("part", "support"),
+    supabase.from("care_notes").select("id", { count: "exact", head: true }).eq("person_id", id),
   ]);
   if (allergies.error || meds.error || records.error || growth.error || pregnancies.error) throw new Error("Could not load this record");
   const all = records.data ?? [];
@@ -38,7 +40,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
   return (
     <>
       <Back href="/app" />
-      <Head title={person.full_name} sub={[!saysMe(person) && person.relationship, ageLabel(person.birth_date), person.birth_date && `born ${formatDate(person.birth_date)}`, person.home_country].filter(Boolean).join(", ")} />
+      <Head title={person.full_name} sub={[person.from, !saysMe(person) && person.relationship, ageLabel(person.birth_date), person.birth_date && `born ${formatDate(person.birth_date)}`, person.home_country].filter(Boolean).join(", ")} />
       <Message error={error} saved={saved && `${name}’s record is ready.`} />
       <div className="stack tight">
         <Fact label="Allergies" tone="midnight">{say(allergies.data!.map((a) => a.substance))}</Fact>
@@ -50,6 +52,10 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
         {full && <Tile href={`/app/history?person=${id}&type=vaccine`} tone="lime" icon={Syringe} title="Vaccines" sub={vaccines ? `${vaccines} kept` : "Nothing yet"} wide={!child} />}
         {full && <Tile href={`/app/person/${id}/profile`} icon={CircleUser} title="Profile" sub="Photo, details and allergies" />}
         {page && <Tile href={`/app/person/${id}/summary`} icon={FileText} title="Page for a doctor" sub="One clear page" wide={!full} />}
+        {(canEdit || person.access === "helper" || !!notes.count) && <Tile href={`/app/person/${id}/notes`} tone="lilac" icon={NotebookPen} title="Notes" sub="Medicines and what happened" wide={!canEdit} />}
+        {full && canEdit && <Tile href={`/app/person/${id}/reminders`} icon={AlarmClock} title="Reminders" sub="Medicine times" />}
+        {child && full && <Tile href={`/app/person/${id}/care/food`} tone="lime" icon={Apple} title="Food" sub="Feeding and reactions" />}
+        {child && full && (canEdit || !!support.count) && <Tile href={`/app/person/${id}/care/support`} tone="tint" icon={Puzzle} title="Support plan" sub={support.count ? "What helps, goals and therapies" : "If they need extra help"} />}
         {child && full && <Tile href={`/app/person/${id}/school`} tone="tint" icon={Backpack} title="Page for school" sub="Or for a nursery" wide={!canEdit} />}
         {child && canEdit && <Tile href={`/app/visit?person=${id}`} icon={CalendarPlus} title="Prepare a visit" sub="Questions for the doctor" />}
         {canEdit && <Tile href={`/app/person/${id}/share`} wide tone="midnight" icon={Share} title="Share with a doctor" sub="One link, for as long as you choose" />}
@@ -61,7 +67,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
         {!all.length && <p className="muted">No papers yet.</p>}
         {all.length > 5 && <Link className="link" href={`/app/history?person=${id}`}>See all {all.length}</Link>}
       </section>}
-      {!canEdit && <p className="small muted">Shared with you to read. You cannot change it.</p>}
+      {!canEdit && <p className="small muted">{person.access === "helper" ? "Shared with you to read. You can only add notes." : "Shared with you to read. You cannot change it."}</p>}
       {canEdit && (
         <div className="stack">
           <AddLink href={`/app/add?person=${id}`}>Add a paper for {name}</AddLink>
