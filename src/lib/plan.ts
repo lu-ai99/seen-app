@@ -40,6 +40,12 @@ export async function closedExtra(personId: string, extra: string): Promise<"per
   return !p || p.extras.includes(extra) ? null : p.covered ? "extra" : "person";
 }
 
+/** The same for a screen about the whole family. */
+export async function familyExtraClosed(extra: string) {
+  const plan = await getLimits();
+  return !!plan && !plan.features.includes(extra);
+}
+
 /** The plans that open an extra, as an admin has set them now: "Duo and Family". */
 export async function plansWith(extra: string) {
   const supabase = await createClient();
@@ -55,6 +61,9 @@ const REFUSED: Record<string, string> = {
   helpers: "Your plan has no room for another helper.",
   links: "Your plan has one doctor’s link at a time. Stop the one that is open, then make a new one.",
   support_plan: "Your plan does not include a support plan, so nothing new can be added to it. Everything already written is still here.",
+  results_over_time: "Your plan does not include results over time, so nothing new can be added. Everything already written is still here.",
+  long_condition: "Your plan does not include long-term conditions, so nothing new can be added. Everything already there is still here.",
+  specialty_page: "Your plan does not include a page for one specialty. You can still send the full page.",
   reminders_others: "Your plan does not include reminders for other people. Reminders already set keep working.",
 };
 
@@ -71,20 +80,21 @@ export type Plan = {
 /**
  * Extras that are on or off in a plan. The keys match the database and the agreed plan list.
  * "built" ones really open and close: the database refuses them, and their screens say so. Add both before marking one.
+ * One list of visits only gathers what each person's history already shows, so there its screen alone decides.
  */
 export const EXTRAS: { key: string; label: string; built?: true }[] = [
   { key: "forward_email", label: "Own email address for forwarding papers" },
-  { key: "results_over_time", label: "Results over time" },
+  { key: "results_over_time", label: "Results over time", built: true },
   { key: "travel_card", label: "Travel card in two languages" },
   { key: "vaccine_form", label: "Vaccination record for forms" },
-  { key: "specialty_page", label: "Page for one specialty" },
-  { key: "long_condition", label: "Long-term condition across doctors" },
+  { key: "specialty_page", label: "Page for one specialty", built: true },
+  { key: "long_condition", label: "Long-term condition across doctors", built: true },
   { key: "calendar_sync", label: "Visits matched with a calendar" },
   { key: "handover_18", label: "A child takes over at 18" },
   { key: "support_plan", label: "Support plan for a child", built: true },
   { key: "reminders_others", label: "Reminders for people you look after", built: true },
-  { key: "family_activity", label: "Family activity alerts" },
-  { key: "all_visits", label: "One list of everyone’s visits" },
+  { key: "family_activity", label: "Family activity alerts", built: true },
+  { key: "all_visits", label: "One list of everyone’s visits", built: true },
 ];
 
 const upTo = (n: number | null, one: string, many: string) => (n === null ? `Unlimited ${many}` : n === 0 ? `No ${many}` : n === 1 ? `1 ${one}` : `${n} ${many}`);

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { X } from "lucide-react";
 import { Back, Head, Message } from "@/components/ui";
 import { Submit } from "@/components/buttons";
+import { Chart } from "@/components/Chart";
 import { getPerson, requireFamily } from "@/lib/family";
 import { firstName } from "@/lib/names";
 import { formatDate, todayIso } from "@/lib/constants";
@@ -14,22 +15,6 @@ const MEASURES = [
   { key: "height_cm", label: "Height", unit: "cm" },
   { key: "head_cm", label: "Head size", unit: "cm" },
 ] as const;
-
-function Chart({ points, unit, label }: { points: { day: string; value: number }[]; unit: string; label: string }) {
-  const times = points.map((p) => Date.parse(p.day)), values = points.map((p) => p.value);
-  const [t0, t1, lo, hi] = [Math.min(...times), Math.max(...times), Math.min(...values), Math.max(...values)];
-  const at = points.map((p, i) => [12 + ((times[i] - t0) / (t1 - t0 || 1)) * 296, 128 - ((p.value - lo) / (hi - lo || 1)) * 112]);
-  return (
-    <div className="fact grey">
-      <span>{hi} {unit}</span>
-      <svg className="chart" viewBox="0 0 320 140" role="img" aria-label={`${label} from ${lo} to ${hi} ${unit}`}>
-        <polyline points={at.map((p) => p.join(",")).join(" ")} fill="none" stroke="#007A6E" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
-        {at.map(([x, y], i) => <circle key={i} cx={x} cy={y} r="5" fill="#101B35" />)}
-      </svg>
-      <span style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><span>{formatDate(points[0].day)}</span><span>{formatDate(points[points.length - 1].day)}</span></span>
-    </div>
-  );
-}
 
 export default async function Growth({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ m?: string; saved?: string; removed?: string; error?: string }> }) {
   const { id } = await params;

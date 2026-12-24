@@ -59,14 +59,14 @@ export function Fact({ label, children, tone = "grey", big = false, wide = true 
 
 export type RecordRowData = { id: string; type: string; title: string; record_date: string | null; country: string | null };
 
-export function RecordRow({ record, note }: { record: RecordRowData; note?: string }) {
+export function RecordRow({ record, note, undated = false }: { record: RecordRowData; note?: string; /** Under a heading that is the day. */ undated?: boolean }) {
   const { icon: Icon, tone } = TYPE_LOOK[record.type] ?? TYPE_LOOK.other;
   return (
     <Link href={`/app/record/${record.id}`} className="record-row">
       <span className={`square ${tone}`}><Icon aria-hidden /></span>
       <span className="row-text">
         <strong>{record.title}</strong>
-        <span>{[note ?? typeLabel(record.type), formatDate(record.record_date), record.country].filter(Boolean).join(", ")}</span>
+        <span>{[note ?? typeLabel(record.type), !undated && formatDate(record.record_date), record.country].filter(Boolean).join(", ")}</span>
       </span>
       <ChevronRight className="arrow" aria-hidden />
     </Link>

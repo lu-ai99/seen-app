@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { Baby, Backpack, BriefcaseMedical, CircleUser, HandHeart, Plane, Share, ShieldCheck, Users } from "lucide-react";
+import { Activity, Baby, Backpack, BriefcaseMedical, CalendarDays, CircleUser, HandHeart, Plane, Share, ShieldCheck, Users } from "lucide-react";
 import { AddLink, Leaf, Logo, Message, Tile, TYPE_LOOK, type Tone } from "@/components/ui";
-import { getPeople, isChild, isParent, requireFamily, saysMe, womenParts, type Person } from "@/lib/family";
+import { getPeople, getSharing, isChild, isParent, requireFamily, saysMe, womenParts, type Person } from "@/lib/family";
 import { firstName } from "@/lib/names";
+import { familyExtraClosed } from "@/lib/plan";
 import { Today } from "@/components/Today";
 import { clock, daysFrom, RECORD_TYPES, ageInYears, formatDate, isPlanned, nameWithAge, pregnancyProgress, specialtyName, todayIso } from "@/lib/constants";
 
@@ -21,20 +22,25 @@ function personTile(p: Person, i: number, wide: boolean) {
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
-  const { supabase, familyId, familyName, canAdd, displayName } = await requireFamily();
+  const { supabase, user, familyId, familyName, canAdd, displayName } = await requireFamily();
   const { me, others, children } = await getPeople();
   const today = todayIso();
   const yesterday = daysFrom(today, -1), soon = daysFrom(today, 2);
   const looksAfter = [me, ...others].filter((p) => p?.canEdit).map((p) => p!.id);
-  const [pregnancies, records, women, reminders, taken, visits] = await Promise.all([
+  const [pregnancies, records, women, reminders, taken, visits, profile, sharing, visitsClosed, activityClosed] = await Promise.all([
     supabase.from("pregnancies").select("id, person_id, due_date").eq("family_id", familyId).eq("status", "active").order("created_at", { ascending: false }),
     me ? supabase.from("records").select("id, type, title, record_date, specialty").eq("person_id", me.id) : Promise.resolve({ data: [], error: null }),
     womenParts(),
     supabase.from("reminders").select("*, medications(is_current)").eq("kind", "medicine").eq("is_on", true).lte("starts_on", soon),
     supabase.from("care_notes").select("person_id, title, happened_on, happened_at").eq("kind", "medicine").gte("happened_on", yesterday).order("created_at"),
     supabase.from("records").select("id, person_id, title, record_date, visit_time").eq("type", "visit").in("person_id", looksAfter).gte("record_date", yesterday).lte("record_date", soon).order("record_date"),
+    supabase.from("profiles").select("activity_seen_at").eq("user_id", user.id).maybeSingle(), getSharing(), familyExtraClosed("all_visits"), familyExtraClosed("family_activity"),
   ]);
   if (reminders.error || taken.error || visits.error) throw new Error("Could not load today");
+  // Family activity is about records I look after together with someone
+  const together = !activityClosed && others.some((p) => p.canEdit && sharing.access.some((a) => a.person_id === p.id && a.user_id !== user.id));
+  const news = together ? (await supabase.from("activity").select("id", { count: "exact", head: true }).or(`actor_id.is.null,actor_id.neq.${user.id}`).gt("at", profile.data?.activity_seen_at ?? "2000-01-01")).count ?? 0 : 0;
+  const allVisits = !visitsClosed && others.some((p) => p.seesHistory);
   const names = Object.fromEntries(others.map((p) => [p.id, firstName(p.full_name)]));
   if (pregnancies.error || records.error) throw new Error("Could not load your home");
   const mine = records.data ?? [];
@@ -104,6 +110,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
             })}
             {others.map((p, i) => personTile(p, i, others.length % 2 === 1 && i === 0))}
           </div>
+          {(allVisits || together) && (
+            <div className="tiles">
+              {allVisits && <Tile href="/app/visits" icon={CalendarDays} title="Everyone’s visits" sub="In one list" wide={!together} />}
+              {together && <Tile href="/app/activity" icon={Activity} title="Family activity" sub={news ? `${news} new` : "Nothing new"} tone={news ? "lime" : "grey"} wide={!allVisits} />}
+            </div>
+          )}
           {canAdd && (children.length > 0
             ? <AddLink href="/app/people/new?kind=child">Add another child</AddLink>
             : <AddLink href="/app/people/new">Add someone</AddLink>)}

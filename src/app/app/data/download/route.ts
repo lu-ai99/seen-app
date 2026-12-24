@@ -26,10 +26,10 @@ export async function GET() {
       if (data.length < PAGE) return rows;
     }
   };
-  const [records, meds, conditions, allergies, growth, pregnancies, doctors, notes, periods, entries, pictures, pages] = await Promise.all([
+  const [records, meds, conditions, allergies, growth, pregnancies, doctors, notes, periods, entries, pictures, pages, values, items] = await Promise.all([
     all("records", "record_date"), all("medications", "created_at"), all("conditions", "created_at"), all("allergies", "created_at"),
     all("growth_measurements", "measured_on"), all("pregnancies", "created_at"), all("doctors", "name"),
-    all("care_notes", "happened_on"), all("periods", "started_on"), all("health_entries", "created_at"), all("health_pictures", "created_at"), all("record_papers", "position"),
+    all("care_notes", "happened_on"), all("periods", "started_on"), all("health_entries", "created_at"), all("health_pictures", "created_at"), all("record_papers", "position"), all("lab_values", "measured_on"), all("condition_items", "created_at"),
   ]);
   const { data: details, error: detailsError } = await supabase.from("person_details").select("*").in("person_id", mine);
   if (detailsError) throw new Error("Could not read the details");
@@ -50,7 +50,11 @@ export async function GET() {
       + list("In an emergency", [text(p.emergency_contact_name, p.emergency_contact_phone), esc(p.emergency_notes)].filter(Boolean))
       + list("Allergies", of(allergies).map((a) => text(a.substance, a.reaction)))
       + list("Medicines", of(meds).map((m) => text(m.local_name, m.strength, m.generic_name, m.country, !m.is_current && "not current")))
-      + list("Conditions", of(conditions).map((c) => text(c.name, c.since && `since ${c.since}`)))
+      + list("Conditions", of(conditions).map((c) => {
+        const kept = items.filter((i) => i.condition_id === c.id).map((i) => i.test_name ?? meds.find((m) => m.id === i.medication_id)?.local_name ?? records.find((r) => r.id === i.record_id)?.title);
+        return text(c.name, c.since && `since ${c.since}`) + (kept.some(Boolean) ? `. Kept with it: ${text(...kept)}` : "");
+      }))
+      + list("Results", of(values).map((v) => text(`${v.name}: ${[v.printed, v.unit].filter(Boolean).join(" ")}`, v.printed_range && `range on the paper ${v.printed_range}`, formatDate(String(v.measured_on)))))
       + list("Pregnancies", of(pregnancies).map((g) => text(`due ${formatDate(String(g.due_date))}`, g.status) + (g.notes ? `<pre>${esc(g.notes)}</pre>` : "")))
       + list("Growth", of(growth).map((g) => text(formatDate(String(g.measured_on)), g.weight_kg && `${g.weight_kg} kg`, g.height_cm && `${g.height_cm} cm tall`, g.head_cm && `head ${g.head_cm} cm`)))
       + list("Notes", of(notes).map((n) => text(n.title, n.kind === "medicine" ? n.amount ?? "amount not recorded" : n.detail, n.after_what && `after ${n.after_what}`, formatDate(String(n.happened_on)), clock(n.happened_at as string | null), n.author_name && `written by ${n.author_name}`)))

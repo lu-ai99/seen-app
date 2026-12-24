@@ -80,6 +80,9 @@ export const SHARE_LEVELS = [
 
 export const levelLabel = (v: string) => SHARE_LEVELS.find((l) => l.value === v)?.label ?? "Nothing yet";
 
+/** Papers on a page for one specialty. The database allows no more either. */
+export const MAX_PICKED = 50;
+
 /** What a link can show, and the names the database gives each part. */
 export const LINK_SECTIONS = {
   summary: [

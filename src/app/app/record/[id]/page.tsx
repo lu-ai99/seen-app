@@ -81,6 +81,7 @@ export default async function RecordPage({ params, searchParams }: {
         {r.original_language && <Fact label="Language of the paper">{r.original_language}</Fact>}
       </div>
       {planned && <AddToCalendar id={id} date={r.record_date!} time={clock(r.visit_time)} place={r.provider} doctor={doctor?.name ?? specialtyName(r.specialty)} />}
+      {canEdit && r.type === "lab" && <Link className="btn outline" href={`/app/person/${person.id}/results?add=1&record=${id}`}>Write down a number from it</Link>}
       {signed && <a className="btn" href={signed} target="_blank" rel="noreferrer"><Paperclip aria-hidden />Open the original paper</a>}
       {r.file_path && !signed && <p className="note">The original paper could not be opened just now. Please try again in a moment.</p>}
       {(moreLinks ?? []).map((l, i) => l.signedUrl && <a key={l.path} className="btn outline" href={l.signedUrl} target="_blank" rel="noreferrer"><Paperclip aria-hidden />Open page {i + 2}</a>)}

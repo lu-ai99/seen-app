@@ -22,14 +22,14 @@ export default async function SharedPage({ params }: { params: Promise<{ token: 
       </main>
     );
   }
-  const shared = data as { kind?: string; expires_at: string; pregnancy_due?: string | null };
+  const shared = data as { kind?: string; expires_at: string; pregnancy_due?: string | null; picked_for?: string };
   if (shared.kind === "emergency") return <main className="shell"><EmergencyCard data={data as EmergencyData} /></main>;
   return (
     <main className="shell">
       <div className="hello no-print"><Logo /><span className="small muted">Read only, until {formatDate(shared.expires_at)}</span></div>
       {shared.kind === "school"
         ? <SchoolFacts data={data as SchoolData} />
-        : <DoctorPage data={data as DoctorPageData} preparedOn={todayIso()} pregnancyDue={shared.pregnancy_due} includePrivate shared />}
+        : <DoctorPage data={data as DoctorPageData} preparedOn={todayIso()} pregnancyDue={shared.pregnancy_due} includePrivate shared pickedFor={shared.picked_for} />}
       <div className="no-print"><PrintButton /></div>
     </main>
   );
