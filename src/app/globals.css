@@ -176,7 +176,11 @@ details[open] > summary { margin-bottom: 12px; }
 .cover .leaf.one { width: 210px; top: -24px; right: 16px; }
 .cover .leaf.two { width: 130px; bottom: 24px; right: -16px; }
 .cover .dot { position: absolute; width: 32px; height: 32px; border-radius: 50%; background: var(--lime); bottom: 112px; left: 64px; }
-.cover .logo { position: relative; height: 34px; }
+.cover .logo { position: relative; height: 34px; pointer-events: none; }
+.cover canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; touch-action: pan-y; }
+.cover.deep canvas { opacity: 1; }
+.cover.deep .leaf, .cover.deep .dot { opacity: 0; }
+.cover canvas, .cover .leaf, .cover .dot { transition: opacity 0.4s; }
 .welcome h1 { font-size: 36px; line-height: 1.1; }
 
 /* ---------- Emergency card ---------- */
@@ -244,4 +248,37 @@ input[type="file"] { width: 100%; font: inherit; }
   .fact > span { color: #000 !important; }
   .emergency { color: #000; }
 }
-@media (prefers-reduced-motion: no-preference) { .tile, .btn, .chip { transition: filter 0.15s; } }
+
+/* ---------- Motion ----------
+   Only as an answer to a tap, and only when the phone allows motion. Nothing on the emergency card moves. */
+.bottomnav { view-transition-name: menu; }
+::view-transition { pointer-events: none; }
+::view-transition-group(menu) { animation: none; z-index: 2; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .shell:not(:has(.emergency)) :is(.tile, .btn, .add, .chip, .pick, .back, .camera, .library) { transition: filter 0.15s, scale 0.35s cubic-bezier(0.2, 1.6, 0.4, 1), background-color 0.15s; }
+  .shell:not(:has(.emergency)) :is(.tile, .btn, .add, .chip, .pick, .back, .camera, .library):active { scale: 0.96; transition-duration: 0.08s; }
+  .switch input { transition: background-color 0.2s; }
+  .switch input::before { transition: margin 0.25s cubic-bezier(0.2, 1.4, 0.4, 1); }
+  .pick:has(input:checked) svg { animation: pop 0.3s cubic-bezier(0.2, 1.6, 0.4, 1); }
+  .message { animation: pop 0.35s cubic-bezier(0.2, 1.4, 0.4, 1); }
+  .bottomnav a[aria-current] svg { animation: pop 0.35s cubic-bezier(0.2, 1.6, 0.4, 1); }
+  details[open] > :not(summary) { animation: unfold 0.22s ease-out; }
+  .opening { animation: unfold 0.2s ease-out 0.4s backwards; } /* a quick screen never shows it */
+  .hero .leaf { transform-origin: 100% 0; animation: grow 0.7s cubic-bezier(0.2, 1.1, 0.3, 1); }
+}
+@keyframes pop { from { scale: 0.92; } }
+@keyframes unfold { from { opacity: 0; translate: 0 -8px; } }
+@keyframes grow { from { scale: 0.4; rotate: 20deg; } }
+
+/* Going from one screen to another */
+::view-transition-group(.deeper), ::view-transition-group(.back), ::view-transition-group(.soft) { animation: none; }
+::view-transition-old(.deeper), ::view-transition-old(.back), ::view-transition-old(.soft) { animation: leave 0.1s ease-in both; }
+::view-transition-new(.deeper), ::view-transition-new(.back), ::view-transition-new(.soft) { animation: arrive 0.28s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+::view-transition-new(.deeper) { --from: 36px; }
+::view-transition-new(.back) { --from: -36px; }
+@keyframes leave { to { opacity: 0; } }
+@keyframes arrive { from { opacity: 0; translate: var(--from, 0); } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}

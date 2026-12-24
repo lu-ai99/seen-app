@@ -30,7 +30,7 @@ async function person(id: string, path: string, who: "edit" | "note" | "see" = "
   const { people, me } = await getPeople();
   const p = people.find((x) => x.id === id) ?? failed(path, "We could not find that person.");
   if (who !== "see" && !p.canEdit && !(who === "note" && p.access === "helper")) failed(path, "You can read this record, but not change it.");
-  return { ...family, person: p, isMe: p.id === me?.id, row: { family_id: family.familyId, person_id: p.id } };
+  return { ...family, person: p, isMe: p.id === me?.id, row: { family_id: p.family_id, person_id: p.id } };
 }
 
 // ---------- Notes ----------
@@ -55,7 +55,7 @@ export async function addNote(formData: FormData) {
     after_what: kind === "event" ? str(formData, "after", 200) : null,
     is_private: p.canEdit && formData.has("is_private"),
   });
-  if (error) failed(form, planRefusal(error));
+  if (error) failed(form, planRefusal(error, p));
   done(page, home ? {} : { saved: "1" });
 }
 
@@ -116,12 +116,12 @@ export async function addEntry(formData: FormData) {
   if (!isCarePart(part)) failed("/app");
   const area = CARE[part as keyof typeof CARE].areas.find((a) => a.name === str(formData, "area")) ?? failed("/app");
   const page = `/app/person/${id}/care/${part}?area=${encodeURIComponent(area.name)}`;
-  const { supabase, row, isMe } = await person(id, page);
+  const { supabase, row, isMe, person: p } = await person(id, page);
   if (CARE[part as keyof typeof CARE].own && !isMe) failed("/app");
   const title = str(formData, "title", 200) ?? failed(page, area.name === "Mood" ? "Choose how you are today." : "Write a few words first.");
   if (area.name === "Mood" && !MOODS.includes(title)) failed(page);
   const { error } = await supabase.from("health_entries").insert({ ...row, part, area: area.name, title, detail: str(formData, "detail"), entry_date: date(formData, "entry_date") });
-  if (error) failed(page, planRefusal(error));
+  if (error) failed(page, planRefusal(error, p));
   if (part === "support") await supabase.from("person_details").upsert({ ...row, needs_support: true });
   done(page);
 }
@@ -166,7 +166,7 @@ export async function saveInsurance(formData: FormData) {
 export async function addReminder(formData: FormData) {
   const id = need(formData, "person_id");
   const page = `/app/person/${id}/reminders`, form = `${page}?new=1`;
-  const { supabase, row } = await person(id, form, "see");
+  const { supabase, row, person: p } = await person(id, form, "see");
   const chosen = str(formData, "medicine");
   const { data: med } = chosen && chosen !== "other"
     ? await supabase.from("medications").select("id, local_name, strength").eq("id", chosen).eq("person_id", id).maybeSingle() : { data: null };
@@ -179,7 +179,7 @@ export async function addReminder(formData: FormData) {
   const ends_on = date(formData, "ends_on");
   if (ends_on && ends_on < starts_on) failed(form, "The last day is before the first day. Please check the dates.");
   const { data, error } = await supabase.from("reminders").insert({ ...row, kind: "medicine", title, medication_id: med?.id ?? null, times, weekdays, starts_on, ends_on }).select("id").single();
-  if (error) failed(form, planRefusal(error));
+  if (error) failed(form, planRefusal(error, p));
   done(page, { saved: data!.id });
 }
 
@@ -196,13 +196,14 @@ export async function changeReminder(formData: FormData) {
 
 /** Called after the file has gone to private storage. */
 export async function addPicture(formData: FormData): Promise<{ error?: string }> {
-  const { supabase, familyId } = await requireFamily();
+  const { supabase } = await requireFamily();
   const id = need(formData, "person_id"), file_path = need(formData, "file_path");
-  if (!(await getPeople()).people.some((p) => p.id === id && p.canEdit)) return { error: "You can read this record, but not change it." };
+  const about = (await getPeople()).people.find((p) => p.id === id && p.canEdit);
+  if (!about) return { error: "You can read this record, but not change it." };
   const title = str(formData, "title", 200);
   if (!title) return { error: "Say in a few words what it shows." };
-  const { error } = await supabase.from("health_pictures").insert({ family_id: familyId, person_id: id, file_path, title, taken_on: date(formData, "taken_on") });
-  if (error) return { error: planRefusal(error) ?? "That was not saved. Please try again." };
+  const { error } = await supabase.from("health_pictures").insert({ family_id: about.family_id, person_id: id, file_path, title, taken_on: date(formData, "taken_on") });
+  if (error) return { error: planRefusal(error, about) ?? "That was not saved. Please try again." };
   revalidatePath("/app", "layout");
   return {};
 }
@@ -219,13 +220,14 @@ export async function removePicture(formData: FormData) {
 
 /** Another page of a paper that is already kept. */
 export async function addPaperPage(formData: FormData): Promise<{ error?: string }> {
-  const { supabase, familyId } = await requireFamily();
+  const { supabase } = await requireFamily();
   const id = need(formData, "record_id");
   const { data: record } = await supabase.from("records").select("person_id").eq("id", id).maybeSingle();
-  if (!record || !(await getPeople()).people.some((p) => p.id === record.person_id && p.canEdit)) return { error: "You can read this record, but not change it." };
+  const about = (await getPeople()).people.find((p) => p.id === record?.person_id && p.canEdit);
+  if (!about) return { error: "You can read this record, but not change it." };
   const { data: last } = await supabase.from("record_papers").select("position").eq("record_id", id).order("position", { ascending: false }).limit(1);
-  const { error } = await supabase.from("record_papers").insert({ family_id: familyId, person_id: record.person_id, record_id: id, file_path: need(formData, "file_path"), position: Math.min(50, (last?.[0]?.position ?? 1) + 1) });
-  if (error) return { error: planRefusal(error) ?? "That was not saved. Please try again." };
+  const { error } = await supabase.from("record_papers").insert({ family_id: about.family_id, person_id: about.id, record_id: id, file_path: need(formData, "file_path"), position: Math.min(50, (last?.[0]?.position ?? 1) + 1) });
+  if (error) return { error: planRefusal(error, about) ?? "That was not saved. Please try again." };
   revalidatePath("/app", "layout");
   return {};
 }

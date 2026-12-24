@@ -296,6 +296,32 @@ if (sql("select to_regclass('public.reminders') is not null") === "t") {
   ok("a stranger learns nothing about the plan", !!stranger.error && stranger.error.code !== "PT402", stranger.error);
 }
 
+// ---- Someone who keeps a family joins a second one: each record stays on the plan of its own family ----
+{
+  const [dina, ziad] = await Promise.all(["dina", "ziad"].map(join));
+  const [df, dme] = await start(dina, "Dina"), [zf] = await start(ziad, "Ziad");
+  await give(ziad, "duo");
+  const zoe = (await must(person(ziad, zf, "Zoe"))).id;
+  const { token } = await must(invite(ziad, zf, { role: "editor", child_ids: [zoe], child_level: "manager" }));
+  await allowed("two families: a keeper can accept an invitation", dina.rpc("accept_invite", { invite_token: token }));
+  const of = (p, id) => p.people.find((x) => x.person_id === id);
+  let p = await plan(dina);
+  ok("two families: my own plan is still Free, for one person", p.plan === "free" && p.people_used === 1 && of(p, dme).max_papers === 15, p);
+  ok("two families: the child is on the plan of the other family", of(p, zoe).covered && of(p, zoe).max_papers === null && of(p, zoe).extras.includes("support_plan"), p);
+  await limited("two families: joining does not open a place in my own", "people", person(dina, df, "Extra"));
+  await limited("two families: nor in the other one", "people", person(dina, zf, "Extra"));
+  await papers(dina, zf, zoe, 16);
+  ok("two families: I add papers under the other plan", of(await plan(dina), zoe).papers === 16);
+  await allowed("two families: links follow the child’s plan", link(dina, zf, zoe));
+  await allowed("two families: a second one too", link(dina, zf, zoe));
+  await end(ziad);
+  await give(dina, "family");
+  p = await plan(dina);
+  ok("two families: my Family plan stays in my family", p.plan === "family" && of(p, dme).covered && !of(p, zoe).covered, p);
+  await limited("two families: it does not reopen the other child", "person", paper(dina, zf, zoe));
+  await allowed("two families: it opens my own", person(dina, df, "Extra"));
+}
+
 // ---- The 30-day bin (0007): a paper counts until it is deleted for good, so putting it back is always possible ----
 if (sql("select count(*) from information_schema.columns where table_name = 'records' and column_name = 'deleted_at'") === "1") {
   const [binned] = await must(lina.from("records").select("id").eq("person_id", me).not("file_path", "is", null).limit(1));

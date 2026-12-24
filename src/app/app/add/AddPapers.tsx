@@ -5,15 +5,16 @@ import { Camera, CircleCheck, FileText, Files, Images, X } from "lucide-react";
 import { Head, Point } from "@/components/ui";
 import { PlanFull } from "@/components/PlanFull";
 import { DoctorSelect, PrivateSelect, SpecialtySelect, TypeChips, type DoctorOption } from "@/components/fields";
+import { planOf } from "@/lib/names";
 import { createClient } from "@/lib/supabase/client";
 import { addRecord } from "../actions";
 
 const MAX = 10 * 1024 * 1024;
 
 type Props = {
-  familyId: string; personId: string; type?: string; pregnancyId?: string; part?: string; doctors: DoctorOption[];
+  personId: string; type?: string; pregnancyId?: string; part?: string; doctors: DoctorOption[];
   /** room: how many more papers fit in the plan. -1 when the plan does not cover this person, empty when there is no limit. */
-  people: { id: string; name: string; room: number | null }[];
+  people: { id: string; name: string; familyId: string; from: string | null; room: number | null }[];
 };
 
 /** A small picture of the file, for as long as it is on screen. */
@@ -41,7 +42,7 @@ function Thumb({ file, number, onRemove }: { file: File; number: number; onRemov
 }
 
 /** Gather one or more papers, then say what each one is before it is saved. */
-export function AddPapers({ familyId, personId, type, pregnancyId, part, doctors, people }: Props) {
+export function AddPapers({ personId, type, pregnancyId, part, doctors, people }: Props) {
   const [picked, setPicked] = useState<{ id: string; file: File }[]>([]);
   const [queue, setQueue] = useState<(File | null)[]>([]);
   const [saved, setSaved] = useState(0);
@@ -53,6 +54,7 @@ export function AddPapers({ familyId, personId, type, pregnancyId, part, doctors
   const chosen = people.find((p) => p.id === forWhom);
   const room = chosen?.room ?? null; // read again from the server after each paper is saved
   const paused = room === -1, noRoom = room === 0;
+  const plan = planOf(chosen?.from), yours = plan.replace(/^./, (c) => c.toLowerCase());
   const preview = usePreview(file);
 
   function choose(input: HTMLInputElement) {
@@ -87,7 +89,8 @@ export function AddPapers({ familyId, personId, type, pregnancyId, part, doctors
     try {
       if (file) {
         const name = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-80);
-        path = `${familyId}/${crypto.randomUUID()}-${name}`;
+        // Private storage has one folder for each family, and a paper goes to the family of the person it is about
+        path = `${people.find((p) => p.id === data.get("person_id"))!.familyId}/${crypto.randomUUID()}-${name}`;
         const { error: uploadError } = await bucket.upload(path, file, { contentType: file.type });
         if (uploadError) { path = null; throw uploadError; }
         data.set("file_path", path);
@@ -134,8 +137,8 @@ export function AddPapers({ familyId, personId, type, pregnancyId, part, doctors
             <label className="field"><span>Clinic or lab</span><input name="provider" /></label>
             <label className="field"><span>Country</span><input name="country" /></label>
           </div>
-          {!problem && paused && <p className="message" role="status">Your plan does not cover {chosen?.name}, so nothing new can be added.</p>}
-          {!problem && noRoom && file && <p className="message" role="status">Your plan has no room for another paper. You can leave this one out.</p>}
+          {!problem && paused && <p className="message" role="status">{plan} does not cover {chosen?.name}, so nothing new can be added.</p>}
+          {!problem && noRoom && file && <p className="message" role="status">{plan} has no room for another paper. You can leave this one out.</p>}
           {problem}
           <button className="btn" disabled={busy || paused || (noRoom && !!file)} aria-busy={busy}>{busy ? "Saving…" : "Yes, save this paper"}</button>
           <button type="button" className="btn outline" disabled={busy} onClick={() => { setQueue((q) => q.slice(1)); setTotal((n) => n - 1); setError(""); }}>Leave this one out</button>
@@ -157,9 +160,9 @@ export function AddPapers({ familyId, personId, type, pregnancyId, part, doctors
         </section>
       )}
       {problem}
-      {paused && <PlanFull title={`Nothing new for ${chosen?.name === "Me" ? "you" : chosen?.name} right now`}>Your plan does not cover this person. You can still see, download and delete everything, and allergies and medicines can always be added.</PlanFull>}
-      {noRoom && <PlanFull title="Your plan is full of papers">Every paper is still here. You can still type details without a photo, or make room: delete a paper, then choose “Delete for good” in My data.</PlanFull>}
-      {room !== null && room > 0 && <p className="note">{room === 1 ? "There is room for 1 more paper in your plan." : `There is room for ${room} more papers in your plan.`}</p>}
+      {paused && <PlanFull from={chosen?.from} title={`Nothing new for ${chosen?.name === "Me" ? "you" : chosen?.name} right now`}>{plan} does not cover this person. You can still see, download and delete everything, and allergies and medicines can always be added.</PlanFull>}
+      {noRoom && <PlanFull from={chosen?.from} title={`${plan} is full of papers`}>Every paper is still here. You can still type details without a photo, or make room: delete a paper, then choose “Delete for good” in My data.</PlanFull>}
+      {room !== null && room > 0 && <p className="note">{room === 1 ? `There is room for 1 more paper in ${yours}.` : `There is room for ${room} more papers in ${yours}.`}</p>}
       {!paused && !noRoom && <div className="stack tight">
         <label className={`camera teal${picked.length ? " short" : ""}`}><Camera aria-hidden />{picked.length ? "Take another photo" : "Take photos"}
           <input type="file" accept="image/*" capture="environment" onChange={(e) => choose(e.target)} /></label>

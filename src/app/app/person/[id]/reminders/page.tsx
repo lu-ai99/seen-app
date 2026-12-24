@@ -86,7 +86,7 @@ export default async function Reminders({ params, searchParams }: { params: Prom
         </div>
       ))}
       {closed ? (
-        <ExtraClosed why={closed} extra="reminders_others" comes="Reminders for people you look after come" name={name}>
+        <ExtraClosed why={closed} extra="reminders_others" comes="Reminders for people you look after come" name={name} from={p.from}>
           {list.length ? "Reminders you already set keep working. " : ""}Reminders for yourself are open on every plan.
         </ExtraClosed>
       ) : <AddLink href={`${page}?new=1`}>Add a reminder</AddLink>}

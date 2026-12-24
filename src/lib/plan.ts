@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { planOf } from "@/lib/names";
 
 /** What the database says about the signed-in person's plan. An empty limit means "no limit". */
 export type MyPlan = {
@@ -58,9 +59,10 @@ const REFUSED: Record<string, string> = {
   reminders_others: "Your plan does not include reminders for other people. Reminders already set keep working.",
 };
 
-/** One plain line when the database refused something because of the plan; otherwise nothing. */
-export function planRefusal(error: { code?: string; details?: string | null } | null) {
-  return error?.code === "PT402" ? REFUSED[error.details ?? ""] ?? "Your plan has no room for this." : undefined;
+/** One plain line when the database refused something because of the plan; otherwise nothing. `about` is the person it was for. */
+export function planRefusal(error: { code?: string; details?: string | null } | null, about?: { from: string | null }) {
+  if (error?.code !== "PT402") return undefined;
+  return (REFUSED[error.details ?? ""] ?? "Your plan has no room for this.").replace("Your plan", planOf(about?.from));
 }
 
 export type Plan = {

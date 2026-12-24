@@ -13,7 +13,7 @@ const PAGE = 1000;
 
 /** Every record I look after, as one readable file that opens in any browser. */
 export async function GET() {
-  const { supabase, user, familyName } = await requireFamily();
+  const { supabase, user, home } = await requireFamily();
   // Only the records this person looks after. What others shared to read is not theirs to take away.
   const people = (await getPeople()).people.filter((p) => p.canEdit);
   const mine = people.map((p) => p.id);
@@ -70,7 +70,7 @@ export async function GET() {
 
   const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>SEEN records</title>
 <style>body{font:16px/1.6 system-ui,sans-serif;max-width:720px;margin:32px auto;padding:0 20px;color:#101b35}pre{white-space:pre-wrap;font:inherit;margin:4px 0}section{border-top:2px solid #101b35;margin-top:32px}</style>
-<h1>${esc(familyName)}</h1><p>Downloaded from SEEN on ${formatDate(todayIso())}. Not medical advice. Links to original papers work for 24 hours.</p>
+<h1>${esc(home.name)}</h1><p>Downloaded from SEEN on ${formatDate(todayIso())}. Not medical advice. Links to original papers work for 24 hours.</p>
 ${sections}${doctors.length ? `<section>${list("Doctors", doctors.map((d) => text(d.name, specialtyName(d.specialty as string | null), d.clinic, d.country, d.phone)))}</section>` : ""}</html>`;
   return new Response(html, {
     headers: { "Content-Type": "text/html; charset=utf-8", "Content-Disposition": `attachment; filename="seen-records-${todayIso()}.html"`, "Cache-Control": "private, no-store" },

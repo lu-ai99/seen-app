@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Baby, Backpack, BriefcaseMedical, CircleUser, HandHeart, Plane, Share, ShieldCheck, Users } from "lucide-react";
 import { AddLink, Leaf, Logo, Message, Tile, TYPE_LOOK, type Tone } from "@/components/ui";
-import { getPeople, isChild, isParent, requireFamily, saysMe, womenParts, type Person } from "@/lib/family";
+import { getPeople, isChild, isParent, requireFamily, saysMe, shortName, womenParts, type Person } from "@/lib/family";
 import { firstName } from "@/lib/names";
 import { Today } from "@/components/Today";
 import { clock, daysFrom, RECORD_TYPES, ageInYears, formatDate, isPlanned, nameWithAge, pregnancyProgress, specialtyName, todayIso } from "@/lib/constants";
@@ -16,18 +16,18 @@ function personTile(p: Person, i: number, wide: boolean) {
   const age = ageInYears(p.birth_date);
   const sub = child ? "Growth, vaccinations and school page" : isParent(p) ? "Their own record, kept by your family" : (!saysMe(p) && p.relationship) || "Their own record";
   const icon = child ? (age !== null && age >= 5 ? Backpack : Baby) : isParent(p) ? HandHeart : CircleUser;
-  return <Tile key={p.id} href={`/app/person/${p.id}`} title={nameWithAge(p.full_name, p.birth_date)} sub={sub} icon={icon} tone={TONES[i % TONES.length]} wide={wide} />;
+  return <Tile key={p.id} href={`/app/person/${p.id}`} title={nameWithAge(p.full_name, p.birth_date)} sub={p.from ?? sub} icon={icon} tone={TONES[i % TONES.length]} wide={wide} />;
 }
 
-export default async function Home({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  const { error } = await searchParams;
-  const { supabase, familyId, familyName, canAdd, displayName } = await requireFamily();
+export default async function Home({ searchParams }: { searchParams: Promise<{ joined?: string; error?: string }> }) {
+  const { joined, error } = await searchParams;
+  const { supabase, home, canAdd, displayName } = await requireFamily();
   const { me, others, children } = await getPeople();
   const today = todayIso();
   const yesterday = daysFrom(today, -1), soon = daysFrom(today, 2);
   const looksAfter = [me, ...others].filter((p) => p?.canEdit).map((p) => p!.id);
   const [pregnancies, records, women, reminders, taken, visits] = await Promise.all([
-    supabase.from("pregnancies").select("id, person_id, due_date").eq("family_id", familyId).eq("status", "active").order("created_at", { ascending: false }),
+    supabase.from("pregnancies").select("id, person_id, due_date").eq("status", "active").order("created_at", { ascending: false }),
     me ? supabase.from("records").select("id, type, title, record_date, specialty").eq("person_id", me.id) : Promise.resolve({ data: [], error: null }),
     womenParts(),
     supabase.from("reminders").select("*, medications(is_current)").eq("kind", "medicine").eq("is_on", true).lte("starts_on", soon),
@@ -35,7 +35,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
     supabase.from("records").select("id, person_id, title, record_date, visit_time").eq("type", "visit").in("person_id", looksAfter).gte("record_date", yesterday).lte("record_date", soon).order("record_date"),
   ]);
   if (reminders.error || taken.error || visits.error) throw new Error("Could not load today");
-  const names = Object.fromEntries(others.map((p) => [p.id, firstName(p.full_name)]));
+  const names = Object.fromEntries(others.map((p) => [p.id, shortName(p)]));
   if (pregnancies.error || records.error) throw new Error("Could not load your home");
   const mine = records.data ?? [];
   const next = mine.filter((r) => isPlanned(r, today)).sort((a, b) => (a.record_date! < b.record_date! ? -1 : 1))[0];
@@ -46,8 +46,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
 
   return (
     <>
-      <header className="hello"><h1>{name ? `Hi ${name}` : familyName}</h1><Logo /></header>
-      <Message error={error} />
+      <header className="hello"><h1>{name ? `Hi ${name}` : home.name}</h1><Logo /></header>
+      <Message error={error} saved={joined && "You joined. What they share with you shows here, under My family."} />
 
       {me && (
         <section className="hero midnight">
