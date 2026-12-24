@@ -1,4 +1,4 @@
--- SEEN 0008. DRAFT, only on a local test copy. Needs lulu's own yes before it goes on the live database.
+-- SEEN 0008. On the live database since 24 December 2026, as results_conditions_activity.
 -- Goes after 0006 (plans) and 0007 (bin).
 --
 -- Only adds. Nothing already saved is changed, and nobody loses or gains access to it.
