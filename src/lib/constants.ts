@@ -51,15 +51,21 @@ export function isMentalHealth(specialty: string | null | undefined) {
   return specialtyGroup(specialty) === "Mind";
 }
 
-/** Each of these is shared only when its owner switches it on by name. */
+/** Each of these is shared only when its owner switches it on by name. A page or a link has no place for the ones marked "own". */
 export const PRIVATE_PARTS = [
+  { value: "private", label: "Other private things", sub: "What you marked as private", women: false },
   { value: "pregnancy", label: "Pregnancy", sub: "Weeks, due date and papers", women: true },
   { value: "after_birth", label: "After birth", sub: "What you marked as after birth", women: true },
   { value: "periods", label: "Periods", sub: "What you marked as periods", women: true },
   { value: "pcos", label: "PCOS", sub: "What you marked as PCOS", women: true },
   { value: "sexual_health", label: "Sexual health", sub: "What you marked as sexual health", women: false },
   { value: "mental_health", label: "Mental health", sub: "Visits and papers from a psychiatrist or psychologist", women: false },
-] as const;
+  { value: "notes", label: "My notes", sub: "Medicines I took and what happened", women: false, own: true },
+  { value: "pictures", label: "Health pictures", sub: "Pictures you added to your profile", women: false, own: true },
+] as const satisfies { value: string; label: string; sub: string; women: boolean; own?: boolean }[];
+
+/** The parts a paper, a medicine or a condition can be marked with. */
+export const PAPER_PARTS = PRIVATE_PARTS.filter((p) => !("own" in p));
 
 export const partLabel = (v: string) => PRIVATE_PARTS.find((p) => p.value === v)?.label ?? v;
 
@@ -89,6 +95,7 @@ export const LINK_SECTIONS = {
     { key: "vaccinations", label: "Vaccinations", sections: ["vaccinations"] },
     { key: "medicines", label: "Daily medicines", sections: ["medicines"] },
     { key: "contact", label: "Who to call", sections: ["contact"] },
+    { key: "support", label: "Support plan", sections: ["support"] },
   ],
 } as const;
 
@@ -116,12 +123,17 @@ const day = (iso: string) => new Date(iso.slice(0, 10) + "T00:00:00Z");
 
 export const todayIso = () => new Date().toISOString().slice(0, 10);
 
+export const daysFrom = (iso: string, days: number) => new Date(day(iso).getTime() + days * DAY).toISOString().slice(0, 10);
+
 export function formatDate(iso: string | null | undefined, weekday = false) {
   if (!iso) return "No date";
   return new Intl.DateTimeFormat("en-GB", {
     day: "numeric", month: "long", year: "numeric", timeZone: "UTC", ...(weekday ? { weekday: "long" as const } : {}),
   }).format(day(iso));
 }
+
+/** A clock time as the database keeps it, 09:30:00, without the seconds. */
+export const clock = (t: string | null | undefined) => t?.slice(0, 5) ?? null;
 
 const TRIMESTER_NAMES = ["First", "Second", "Third"] as const;
 
@@ -159,6 +171,13 @@ export function ageLabel(birth: string | null | undefined) {
 export function nameWithAge(name: string, birth: string | null | undefined) {
   if (!birth || ageInMonths(birth) < 1) return name;
   return `${name}, ${ageInMonths(birth) < 24 ? ageLabel(birth) : ageInYears(birth)}`;
+}
+
+export type Period = { started_on: string; ended_on: string | null; flow: string | null; pain: string | null };
+
+export function periodText(d: Period) {
+  const days = d.ended_on && Math.round((day(d.ended_on).getTime() - day(d.started_on).getTime()) / DAY) + 1;
+  return [days ? plural(days, "day") : "No last day", d.flow && `${d.flow.toLowerCase()} flow`, d.pain && (d.pain === "None" ? "no pain" : `${d.pain.toLowerCase()} pain`)].filter(Boolean).join(", ");
 }
 
 // ---------- Visits being prepared ----------

@@ -10,7 +10,7 @@ import { addRecord } from "../actions";
 const MAX = 10 * 1024 * 1024;
 
 type Props = {
-  familyId: string; personId: string; type?: string; pregnancyId?: string; doctors: DoctorOption[]; people: { id: string; name: string }[];
+  familyId: string; personId: string; type?: string; pregnancyId?: string; part?: string; doctors: DoctorOption[]; people: { id: string; name: string }[];
 };
 
 /** A small picture of the file, for as long as it is on screen. */
@@ -38,7 +38,7 @@ function Thumb({ file, number, onRemove }: { file: File; number: number; onRemov
 }
 
 /** Gather one or more papers, then say what each one is before it is saved. */
-export function AddPapers({ familyId, personId, type, pregnancyId, doctors, people }: Props) {
+export function AddPapers({ familyId, personId, type, pregnancyId, part, doctors, people }: Props) {
   const [picked, setPicked] = useState<{ id: string; file: File }[]>([]);
   const [queue, setQueue] = useState<(File | null)[]>([]);
   const [saved, setSaved] = useState(0);
@@ -123,7 +123,7 @@ export function AddPapers({ familyId, personId, type, pregnancyId, doctors, peop
           <label className="field"><span>What it says</span><textarea name="notes" placeholder="Copy the numbers or the dose exactly as printed" /></label>
           <DoctorSelect doctors={doctors} />
           <SpecialtySelect value={pregnancyId ? "Gynaecologist" : null} />
-          <PrivateSelect />
+          <PrivateSelect value={part} />
           <div className="two">
             <label className="field"><span>Clinic or lab</span><input name="provider" /></label>
             <label className="field"><span>Country</span><input name="country" /></label>

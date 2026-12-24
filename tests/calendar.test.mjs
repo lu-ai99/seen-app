@@ -22,6 +22,7 @@ test("medicine times repeat, on chosen days, until the last day", () => {
   const at = (repeat) => lines([{ ...visit, repeat }]).find((x) => x.startsWith("RRULE"));
   assert.equal(at({}), "RRULE:FREQ=DAILY");
   assert.equal(at({ days: [1, 4], until: "2027-01-10" }), "RRULE:FREQ=WEEKLY;BYDAY=MO,TH;UNTIL=20270110T235959");
+  assert.equal(at({ every: 2 }), "RRULE:FREQ=DAILY;INTERVAL=2");
   assert.equal(at({ days: [0, 1, 2, 3, 4, 5, 6] }), "RRULE:FREQ=DAILY");
 });
 test("text cannot add lines of its own, and long Arabic lines are folded without breaking a letter", () => {

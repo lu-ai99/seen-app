@@ -13,7 +13,7 @@ export function AddToCalendar({ id, date, time: known, doctor, place }: { id: st
     <details>
       <summary className="btn"><CalendarPlus aria-hidden />Add to my calendar</summary>
       <div className="stack">
-        <label className="field"><span>What time?</span><input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
+        {!known && <label className="field"><span>What time?</span><input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>}
         {(doctor || place) && <label className="switch">Show who it is with<input type="checkbox" checked={named} onChange={(e) => setNamed(e.target.checked)} /></label>}
         <p className="small muted">{named ? "Anyone who can see your calendar will see this." : "Your calendar will only say “Appointment”, because other people may see it."}</p>
         <a className="btn outline" href={`/app/record/${id}/calendar${file.size ? `?${file}` : ""}`}>Apple or another calendar</a>

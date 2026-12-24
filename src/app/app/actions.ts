@@ -1,8 +1,9 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { getPeople, requireFamily } from "@/lib/family";
-import { LINK_SECTIONS, PRIVATE_PARTS, RECORD_TYPES, SHARE_LEVELS, packVisitNotes, todayIso } from "@/lib/constants";
+import { getPeople, requireFamily, switchOnWomenPart } from "@/lib/family";
+import { LINK_SECTIONS, PAPER_PARTS, PRIVATE_PARTS, RECORD_TYPES, SHARE_LEVELS, packVisitNotes, todayIso } from "@/lib/constants";
+import { isTime } from "@/lib/calendar";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim() || null;
 const need = (f: FormData, k: string) => str(f, k) ?? "";
@@ -31,7 +32,7 @@ function done(path: string, note: Record<string, string> = { saved: "1" }): neve
   back(path, note);
 }
 
-const part = (f: FormData) => PRIVATE_PARTS.find((p) => p.value === str(f, "part"))?.value ?? null;
+const part = (f: FormData) => PAPER_PARTS.find((p) => p.value === str(f, "part"))?.value ?? null;
 
 const privateParts = (f: FormData) => PRIVATE_PARTS.map((p) => p.value).filter((p) => f.getAll("private").includes(p));
 
@@ -52,12 +53,22 @@ export async function addPerson(formData: FormData) {
   const form = `/app/people/new?kind=${encodeURIComponent(kind)}`;
   const { supabase, familyId, canAdd } = await requireFamily();
   if (!canAdd) failed(form, "You can’t add people to this family.");
+  const agreed = str(formData, "agreed_how");
+  if (kind === "parent" && !agreed) failed(form, "Please say how they agreed.");
   const full_name = str(formData, "full_name") ?? failed(form, "Please write a name.");
   const { data, error } = await supabase.from("people").insert({
     family_id: familyId, full_name, birth_date: str(formData, "birth_date"), home_country: str(formData, "home_country"),
     relationship: str(formData, "relationship") ?? (kind === "child" ? "Child" : kind === "parent" ? "Parent" : null),
   }).select("id").single();
   if (error) failed(form);
+  if (agreed) {
+    const { error: agreedError } = await supabase.from("person_details").insert({ family_id: familyId, person_id: data!.id, agreed_how: agreed.slice(0, 200), agreed_on: todayIso() });
+    if (agreedError) {
+      // No record without the agreement written down
+      await supabase.from("people").delete().eq("id", data!.id);
+      failed(form);
+    }
+  }
   done(`/app/person/${data!.id}`);
 }
 
@@ -147,6 +158,15 @@ export async function deleteRecord(formData: FormData) {
   done(`/app/history?person=${personId}`, { deleted: "1" });
 }
 
+/** Deletes one record in the bin for good, with its papers. */
+export async function deleteForGood(formData: FormData) {
+  const { supabase } = await requireFamily();
+  const { data: papers, error } = await supabase.rpc("empty_bin", { rid: need(formData, "id") });
+  if (error) failed("/app/data", "It was not deleted. Please try again.");
+  if (papers.length) await supabase.storage.from("records").remove(papers);
+  done("/app/data", { gone: "1" });
+}
+
 export async function restoreRecord(formData: FormData) {
   const { supabase } = await requireFamily();
   const { error } = await supabase.rpc("restore_record", { rid: need(formData, "id") });
@@ -185,6 +205,7 @@ export async function saveVisit(formData: FormData) {
   const doctor = await findDoctor(str(formData, "doctor_id"));
   const fields = {
     title: (doctor?.name ?? str(formData, "specialty") ?? "Doctor visit").slice(0, 200), record_date: when,
+    visit_time: isTime(str(formData, "visit_time")) ? str(formData, "visit_time") : null, ...(id ? {} : { part: part(formData) }),
     doctor_id: doctor?.id ?? null, specialty: doctor?.specialty ?? str(formData, "specialty"),
     notes: packVisitNotes({
       reason: str(formData, "reason"), sideEffect: str(formData, "side_effect"), question: str(formData, "question"), missing: str(formData, "missing"),
@@ -194,6 +215,14 @@ export async function saveVisit(formData: FormData) {
     ? await supabase.from("records").update(fields).eq("id", id).eq("person_id", personId).eq("type", "visit").select("id")
     : await supabase.from("records").insert({ ...fields, family_id: familyId, person_id: personId, type: "visit", created_by: user.id }).select("id");
   if (error || !data?.length) failed(form);
+  // My own reminder for this visit. The phone rings from the calendar, and later from the phone app.
+  const visitId = data![0].id;
+  const before = [120, 1440].filter((m) => formData.getAll("remind").includes(String(m)));
+  await supabase.from("reminders").delete().eq("record_id", visitId).eq("user_id", user.id);
+  if (before.length) {
+    const { error: remindError } = await supabase.from("reminders").insert({ family_id: familyId, person_id: personId, kind: "visit", title: fields.title, record_id: visitId, minutes_before: before });
+    if (remindError) failed(`/app/visit?person=${personId}&id=${visitId}`, "The visit is saved, but the reminder is not. Please save it again.");
+  }
   done(`/app/person/${personId}/summary`, { saved: "1", visit: data![0].id });
 }
 
@@ -293,6 +322,7 @@ export async function savePregnancy(formData: FormData) {
     ? await supabase.from("pregnancies").update({ due_date }).eq("id", id).eq("person_id", personId).select("id")
     : await supabase.from("pregnancies").insert({ family_id: familyId, person_id: personId, due_date }).select("id");
   if (error || !data?.length) failed(form);
+  if ((await getPeople()).me?.id === personId) await switchOnWomenPart("pregnancy");
   done(`${page}?id=${data![0].id}`);
 }
 
@@ -358,6 +388,7 @@ export async function recordBirth(formData: FormData) {
     }))),
     growth.length ? supabase.from("growth_measurements").insert(growth) : null,
   ]);
+  if ((await getPeople()).me?.id === personId) await switchOnWomenPart("after_birth");
   const ids = `/app/children?welcome=${encodeURIComponent(names.join(", "))}`;
   if (results.some((r) => r?.error)) failed(ids, "The record is ready, but some birth details were not saved. Please add them again.");
   done(ids, {});

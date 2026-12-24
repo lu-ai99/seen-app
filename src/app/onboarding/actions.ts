@@ -51,6 +51,7 @@ export async function completeOnboarding(formData: FormData) {
     const due = text("due_date");
     if (who.includes("expecting") && due) {
       problems.push((await supabase.from("pregnancies").insert({ family_id: familyId, person_id: me.id, due_date: due })).error);
+      problems.push((await supabase.from("profiles").update({ women_parts: ["pregnancy"] }).eq("user_id", user.id)).error);
     }
     const others = [
       who.includes("children") && text("child_name") && { full_name: text("child_name"), relationship: "Child", birth_date: text("child_birth_date") },

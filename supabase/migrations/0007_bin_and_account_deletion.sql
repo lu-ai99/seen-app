@@ -15,8 +15,11 @@ create index records_in_the_bin on public.records (person_id) where deleted_at i
 
 -- On top of every other rule: nobody reads a deleted record, or opens its paper, as if it were still there
 create policy "not in the bin" on public.records as restrictive for select to authenticated using (deleted_at is null);
+-- A deleted visit does not ring. Its reminder comes back with it.
+create policy "not for a deleted visit" on public.reminders as restrictive for select to authenticated
+  using (record_id is null or exists (select 1 from public.records r where r.id = record_id));
 
--- Pages and links are built past the row rules, so they leave the bin out themselves
+-- The same function as in 0005, leaving out the bin and adding periods. Pages and links are built past the row rules, so they leave the bin out themselves
 create or replace function private.page_for(pid uuid, sections text[], parts text[])
 returns jsonb language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
@@ -34,7 +37,13 @@ returns jsonb language sql stable security definer set search_path = '' as $$
         order by r.record_date desc nulls last) from public.records r
       where r.person_id = pid and r.deleted_at is null and private.parts_of(r.part, r.specialty, r.pregnancy_id) <@ parts
         and case r.type when 'lab' then 'labs' when 'imaging' then 'scans' when 'vaccine' then 'vaccinations' when 'visit' then 'visits'
-              when 'surgery' then 'operations' when 'prescription' then 'medicines' else 'other' end = any (sections)), '[]'));
+              when 'surgery' then 'operations' when 'prescription' then 'medicines' else 'other' end = any (sections)), '[]'))
+    -- Only when it was switched on, so every page and link made before today stays exactly the same
+    || case when 'support' = any (sections) then jsonb_build_object('support', coalesce((select jsonb_agg(jsonb_build_object('area', e.area, 'title', e.title, 'detail', e.detail, 'entry_date', e.entry_date) order by e.area, e.created_at)
+      from public.health_entries e where e.person_id = pid and e.part = 'support'), '[]')) else '{}' end
+    -- Past dates only, and only when periods were switched on by name
+    || case when 'periods' = any (parts) then jsonb_build_object('periods', coalesce((select jsonb_agg(jsonb_build_object('started_on', d.started_on, 'ended_on', d.ended_on, 'flow', d.flow, 'pain', d.pain) order by d.started_on desc)
+      from (select * from public.periods where person_id = pid order by started_on desc limit 12) d), '[]')) else '{}' end;
 $$;
 
 create function public.bin_record(rid uuid)
@@ -77,7 +86,13 @@ begin
   return query select w.path from private.papers_to_remove w where w.user_id = auth.uid();
 end; $$;
 
--- ---------- 2. Deleting an account ----------
+-- ---------- 2. What was already in use stays switched on ----------
+update public.profiles f set women_parts = array(select distinct unnest(f.women_parts || s.used)) from (
+  select p.owner_user_id, array_agg(distinct case when g.status = 'born' then 'after_birth' else 'pregnancy' end) as used
+  from public.pregnancies g join public.people p on p.id = g.person_id where g.status in ('active', 'born') and p.owner_user_id is not null group by 1) s
+where s.owner_user_id = f.user_id;
+
+-- ---------- 3. Deleting an account ----------
 -- The records that go with it: my own, and those of children or others that only I keep
 create function private.goes_with_me()
 returns setof uuid language sql stable security definer set search_path = '' as $$
@@ -106,6 +121,8 @@ returns setof text language sql stable security definer set search_path = '' as 
   select o.name from storage.objects o
   where o.bucket_id = 'records' and (
     exists (select 1 from public.records r where r.file_path = o.name and r.person_id in (select private.goes_with_me()))
+    or exists (select 1 from public.record_papers x where x.file_path = o.name and x.person_id in (select private.goes_with_me()))
+    or exists (select 1 from public.health_pictures h where h.file_path = o.name and h.person_id in (select private.goes_with_me()))
     or private.photo_person(o.name) in (select private.goes_with_me())
     -- uploaded by me and never put on a record
     or (o.owner_id = auth.uid()::text and private.photo_person(o.name) is null and not private.paper_is_on_a_record(o.name)));
@@ -162,7 +179,7 @@ begin
   delete from auth.users where id = me;
 end; $$;
 
--- ---------- 3. Who may call what ----------
+-- ---------- 4. Who may call what ----------
 do $$ declare f text; begin
   foreach f in array array['private.goes_with_me()', 'private.papers_that_go()', 'public.bin_record(uuid)', 'public.restore_record(uuid)', 'public.my_bin()',
     'public.empty_bin(uuid)', 'public.account_deletion_preview()', 'public.prepare_account_deletion()', 'public.delete_my_account()'] loop

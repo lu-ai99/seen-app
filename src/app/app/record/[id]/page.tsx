@@ -5,7 +5,8 @@ import { Back, Fact, Head, Message } from "@/components/ui";
 import { Submit } from "@/components/buttons";
 import { DoctorSelect, PrivateSelect, SpecialtySelect, TypeChips } from "@/components/fields";
 import { getPerson, requireFamily } from "@/lib/family";
-import { formatDate, isPlanned, partLabel, readVisitNotes, specialtyName, typeLabel } from "@/lib/constants";
+import { clock, formatDate, isPlanned, partLabel, readVisitNotes, specialtyName, typeLabel } from "@/lib/constants";
+import { AddPage } from "@/components/AddFile";
 import { AddToCalendar } from "@/components/AddToCalendar";
 import { deleteRecord, updateRecord } from "../../actions";
 
@@ -51,6 +52,8 @@ export default async function RecordPage({ params, searchParams }: {
 
   // The original opens through a private link that lasts ten minutes
   const signed = r.file_path ? (await supabase.storage.from("records").createSignedUrl(r.file_path, 600)).data?.signedUrl : null;
+  const { data: more } = await supabase.from("record_papers").select("id, file_path, position").eq("record_id", id).order("position");
+  const { data: moreLinks } = more?.length ? await supabase.storage.from("records").createSignedUrls(more.map((m) => m.file_path), 600) : { data: [] };
   const doctor = (doctors ?? []).find((d) => d.id === r.doctor_id);
   const visit = r.type === "visit" ? readVisitNotes(r.notes) : null;
   const planned = isPlanned(r);
@@ -59,7 +62,7 @@ export default async function RecordPage({ params, searchParams }: {
   return (
     <>
       <Back href={isMe ? "/app/history" : `/app/history?person=${person.id}`} />
-      <Head title={r.title} sub={[planned ? "Planned visit" : typeLabel(r.type), formatDate(r.record_date), r.country, !isMe && `for ${person.full_name}`].filter(Boolean).join(", ")} />
+      <Head title={r.title} sub={[planned ? "Planned visit" : typeLabel(r.type), formatDate(r.record_date), clock(r.visit_time), r.country, !isMe && `for ${person.full_name}`].filter(Boolean).join(", ")} />
       <Message error={error} saved={saved && "Saved."} />
       {/* eslint-disable-next-line @next/next/no-img-element -- private, short-lived link */}
       {signed && isImage && <a href={signed} target="_blank" rel="noreferrer"><img className="preview" src={signed} alt="The original paper" /></a>}
@@ -77,9 +80,11 @@ export default async function RecordPage({ params, searchParams }: {
         {canEdit && r.part && <Fact label="Private">{partLabel(r.part)}</Fact>}
         {r.original_language && <Fact label="Language of the paper">{r.original_language}</Fact>}
       </div>
-      {planned && <AddToCalendar id={id} date={r.record_date!} doctor={doctor?.name ?? specialtyName(r.specialty)} />}
+      {planned && <AddToCalendar id={id} date={r.record_date!} time={clock(r.visit_time)} place={r.provider} doctor={doctor?.name ?? specialtyName(r.specialty)} />}
       {signed && <a className="btn" href={signed} target="_blank" rel="noreferrer"><Paperclip aria-hidden />Open the original paper</a>}
       {r.file_path && !signed && <p className="note">The original paper could not be opened just now. Please try again in a moment.</p>}
+      {(moreLinks ?? []).map((l, i) => l.signedUrl && <a key={l.path} className="btn outline" href={l.signedUrl} target="_blank" rel="noreferrer"><Paperclip aria-hidden />Open page {i + 2}</a>)}
+      {canEdit && r.file_path && <AddPage familyId={familyId} recordId={id} />}
       {!planned && r.notes && <p className="small muted">Written as it was added. Ask your doctor what it means.</p>}
       {canEdit && (
         <div className="stack push">

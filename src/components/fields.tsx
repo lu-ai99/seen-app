@@ -1,4 +1,4 @@
-import { PRIVATE_PARTS, RECORD_TYPES, SPECIALTY_GROUPS, specialtyName } from "@/lib/constants";
+import { PAPER_PARTS, RECORD_TYPES, SPECIALTY_GROUPS, specialtyName } from "@/lib/constants";
 
 export type DoctorOption = { id: string; name: string; specialty: string | null };
 
@@ -31,7 +31,7 @@ export function PrivateSelect({ value }: { value?: string | null }) {
     <label className="field"><span>Is it private?</span>
       <select name="part" defaultValue={value ?? ""}>
         <option value="">No, like the rest</option>
-        {PRIVATE_PARTS.map((p) => <option key={p.value} value={p.value}>Yes, {p.label.toLowerCase().replace("pcos", "PCOS")}</option>)}
+        {PAPER_PARTS.map((p) => <option key={p.value} value={p.value}>{p.value === "private" ? "Yes, keep it private" : `Yes, ${p.label.toLowerCase().replace("pcos", "PCOS")}`}</option>)}
       </select>
     </label>
   );

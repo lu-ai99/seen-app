@@ -5,7 +5,7 @@ import { Back, Head, Message, Point } from "@/components/ui";
 import { SendLink, Submit } from "@/components/buttons";
 import { DayChips } from "@/components/fields";
 import { getPerson, requireFamily, siteOrigin } from "@/lib/family";
-import { LINK_SECTIONS, PRIVATE_PARTS, formatDate } from "@/lib/constants";
+import { LINK_SECTIONS, PAPER_PARTS, formatDate } from "@/lib/constants";
 import { createShareLink, revokeShareLink } from "../../../actions";
 
 export const metadata = { title: "Share" };
@@ -30,7 +30,7 @@ export default async function SharePage({ params, searchParams }: {
   const { data: links, error: loadError } = await supabase.from("share_links").select("id, token, expires_at").eq("person_id", id)
     .eq("kind", chosen).eq("revoked", false).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false });
   if (loadError) throw new Error("Could not load your links");
-  const parts = PRIVATE_PARTS.filter((p) => !p.women || person.sex !== "male");
+  const parts = PAPER_PARTS.filter((p) => !p.women || person.sex !== "male");
   const link = links.find((l) => l.id === linkId);
   const stop = (l: { id: string }, className: string, label: string) => (
     <form action={revokeShareLink}>

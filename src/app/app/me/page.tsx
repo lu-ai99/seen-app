@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Baby, BriefcaseMedical, CircleUser, Download, HandHeart, Lock, LogOut, UserPlus, Users } from "lucide-react";
+import { AlarmClock, Baby, BriefcaseMedical, CircleUser, Download, Flower2, HandHeart, Lock, LogOut, NotebookPen, UserPlus, Users } from "lucide-react";
 import { Fact, Head, Message, Tile } from "@/components/ui";
 import { ForgetSaved } from "@/components/buttons";
 import { getPeople, getSharing, requireFamily } from "@/lib/family";
@@ -29,6 +29,11 @@ export default async function Me({ searchParams }: { searchParams: Promise<{ err
       {me && (
         <>
           <Tile href={`/app/person/${me.id}/profile`} wide tone="teal" icon={CircleUser} title="My profile" sub="Photo, details, allergies and medicines" />
+          <div className="tiles">
+            <Tile href={`/app/person/${me.id}/notes`} tone="lime" icon={NotebookPen} title="My notes" sub="Medicines and what happened" />
+            <Tile href={`/app/person/${me.id}/reminders`} icon={AlarmClock} title="Reminders" sub="Medicine times" />
+            {me.sex !== "male" && <Tile href={`/app/person/${me.id}/women`} wide tone="lilac" icon={Flower2} title="Women’s health" sub="Only you can see it" />}
+          </div>
           <div className="stack tight">
             <Fact label="Allergies" tone="midnight">{text(allergies?.map((a) => a.substance))}</Fact>
             <Fact label="Conditions">{text(conditions?.map((c) => c.name + (c.since ? `, since ${c.since}` : "")))}</Fact>

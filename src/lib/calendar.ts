@@ -12,7 +12,7 @@ export type CalendarEvent = {
   minutes?: number;
   place?: string | null;
   /** How often it comes back. Days are 0 (Sunday) to 6; none means every day. */
-  repeat?: { days?: number[]; until?: string | null } | null;
+  repeat?: { days?: number[]; every?: number; until?: string | null } | null;
   /** iCalendar durations measured from the start, for example "-P1D" */
   alarms?: string[];
 };
@@ -46,6 +46,13 @@ function fold(line: string) {
   return [...out, now].join("\r\n");
 }
 
+function rule(e: CalendarEvent) {
+  const { days, every = 1, until } = e.repeat!;
+  const some = days?.length && days.length < 7;
+  return ["RRULE:FREQ=" + (some && every === 1 ? "WEEKLY" : "DAILY"), every > 1 && `INTERVAL=${every}`, some && "BYDAY=" + days.map((d) => DAYS[d]).join(","),
+    until && "UNTIL=" + compact(until) + (e.time ? "T235959" : "")].filter(Boolean).join(";");
+}
+
 export function calendarFile(events: CalendarEvent[], stamp = new Date()) {
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SEEN//SEEN//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH"];
   for (const e of events) {
@@ -54,12 +61,7 @@ export function calendarFile(events: CalendarEvent[], stamp = new Date()) {
     lines.push("BEGIN:VEVENT", `UID:${e.uid}`, `DTSTAMP:${compact(stamp.toISOString().slice(0, 19))}Z`,
       `DTSTART${type}:${start}`, `DTEND${type}:${end}`, `SUMMARY:${escape(e.title)}`);
     if (e.place) lines.push(`LOCATION:${escape(e.place)}`);
-    if (e.repeat) {
-      const { days, until } = e.repeat;
-      const some = days?.length && days.length < 7;
-      lines.push(["RRULE:FREQ=" + (some ? "WEEKLY" : "DAILY"), some && "BYDAY=" + days.map((d) => DAYS[d]).join(","),
-        until && "UNTIL=" + compact(until) + (e.time ? "T235959" : "")].filter(Boolean).join(";"));
-    }
+    if (e.repeat) lines.push(rule(e));
     lines.push("CLASS:PRIVATE");
     for (const a of e.alarms ?? []) lines.push("BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${escape(e.title)}`, `TRIGGER:${a}`, "END:VALARM");
     lines.push("END:VEVENT");
@@ -70,6 +72,7 @@ export function calendarFile(events: CalendarEvent[], stamp = new Date()) {
 export function googleLink(e: CalendarEvent) {
   const q = new URLSearchParams({ action: "TEMPLATE", text: e.title, dates: span(e).map(compact).join("/") });
   if (e.place) q.set("location", e.place);
+  if (e.repeat) q.set("recur", rule(e));
   return `https://calendar.google.com/calendar/render?${q}`;
 }
 

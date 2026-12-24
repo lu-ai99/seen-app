@@ -4,13 +4,13 @@ import { Back, Fact, Head, Message } from "@/components/ui";
 import { Submit } from "@/components/buttons";
 import { getPeople, requireFamily } from "@/lib/family";
 import { firstName } from "@/lib/names";
-import { restoreRecord } from "../actions";
+import { deleteForGood, restoreRecord } from "../actions";
 
 export const metadata = { title: "My data" };
 type Binned = { id: string; person_id: string; title: string; days_left: number };
 
-export default async function MyData({ searchParams }: { searchParams: Promise<{ restored?: string; error?: string }> }) {
-  const { restored, error } = await searchParams;
+export default async function MyData({ searchParams }: { searchParams: Promise<{ restored?: string; gone?: string; error?: string }> }) {
+  const { restored, gone, error } = await searchParams;
   const { supabase } = await requireFamily();
   const { people, me } = await getPeople();
   const mine = people.filter((p) => p.canEdit).map((p) => p.id);
@@ -30,7 +30,7 @@ export default async function MyData({ searchParams }: { searchParams: Promise<{
     <>
       <Back href="/app/me" />
       <Head title="My data" sub="Free for everyone, always." />
-      <Message error={error} saved={restored && "It is back in the history."} />
+      <Message error={error} saved={restored ? "It is back in the history." : gone && "It is deleted for good."} />
       <div className="tiles">
         <Fact label="Records" tone="teal" big wide={false}>{records.count ?? "Unknown"}</Fact>
         <Fact label="Original papers" tone="lime" big wide={false}>{papers.count ?? "Unknown"}</Fact>
@@ -41,11 +41,15 @@ export default async function MyData({ searchParams }: { searchParams: Promise<{
       <section>
         <h2>Deleted in the last 30 days</h2>
         {(bin.data as Binned[]).map((r) => (
-          <form key={r.id} action={restoreRecord} className="line">
-            <input type="hidden" name="id" value={r.id} />
+          <div key={r.id} className="line">
             <span><strong>{r.title}</strong><br /><span className="small muted">{whose(r.person_id)}{r.days_left} {r.days_left === 1 ? "day" : "days"} left</span></span>
-            <Submit className="link" busy="Bringing it back">Bring it back</Submit>
-          </form>
+            <div className="ends">
+              <form action={restoreRecord}><input type="hidden" name="id" value={r.id} /><Submit className="link" busy="Bringing it back">Bring it back</Submit></form>
+              <details><summary className="link">Delete for good</summary>
+                <form action={deleteForGood}><input type="hidden" name="id" value={r.id} /><p className="small">Nobody can bring it back.</p><Submit className="link" busy="Deleting">Yes, delete it</Submit></form>
+              </details>
+            </div>
+          </div>
         ))}
         {!bin.data.length && <p className="muted">Nothing here</p>}
       </section>

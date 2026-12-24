@@ -84,7 +84,22 @@ ok("deleting for good names the paper", left.length === 1 && left[0] === p4, lef
 await must(lina.storage.from("records").remove(left));
 ok("and the paper can then be removed", !(await exists(p4)) && !(await must(lina.rpc("empty_bin"))).length);
 
+const tomorrow = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+const visit = await rec(lina, fam, me, "Visit", { type: "visit", record_date: tomorrow });
+await must(lina.from("reminders").insert({ family_id: fam, person_id: me, kind: "visit", title: "Visit", record_id: visit, minutes_before: [60] }));
+const rings = async () => (await must(lina.from("reminders").select("id"))).length;
+ok("a visit has its reminder", (await rings()) === 1);
+await must(lina.rpc("bin_record", { rid: visit }));
+ok("a deleted visit does not ring", (await rings()) === 0);
+await must(lina.rpc("restore_record", { rid: visit }));
+ok("its reminder comes back with it", (await rings()) === 1);
+await must(lina.rpc("bin_record", { rid: visit })); await must(lina.rpc("empty_bin", { rid: visit }));
+
 // ---------- Deleting an account ----------
+const extra = await paper(lina, fam), picture = await paper(lina, fam), mayaExtra = await paper(lina, fam);
+await must(lina.from("record_papers").insert([{ family_id: fam, person_id: me, record_id: blood, file_path: extra }, { family_id: fam, person_id: maya, record_id: mmr, file_path: mayaExtra }]));
+await must(lina.from("health_pictures").insert({ family_id: fam, person_id: me, file_path: picture, title: "Rash" }));
+await must(lina.from("care_notes").insert({ family_id: fam, person_id: maya, kind: "event", title: "Fever", happened_on: "2026-12-01" }));
 const photo = await put(lina, `${fam}/photos/${me}/a.png`), mayaPhoto = await put(lina, `${fam}/photos/${maya}/a.png`), loose = await paper(lina, fam);
 await must(lina.rpc("share_my_record", { member: karim.uid, new_level: "everything", new_parts: [] }));
 const open = await must(lina.from("invites").insert({ family_id: fam, created_by: lina.uid, label: "y", role: "editor", child_ids: [], child_level: "helper" }).select("token").single());
@@ -95,15 +110,16 @@ ok("and nothing was", (await titles(lina, me)) === "Blood,Second");
 await fails("no account cannot start it", nobody.rpc("prepare_account_deletion"));
 await fails("no account cannot delete one", nobody.rpc("delete_my_account"));
 const paths = await must(lina.rpc("prepare_account_deletion"));
-ok("only her own papers and photo go", [...paths].sort().join() === [p1, photo, loose].sort().join(), paths);
+ok("only her own papers and photo go", [...paths].sort().join() === [p1, photo, loose, extra, picture].sort().join(), paths);
 await must(lina.storage.from("records").remove(paths));
 await must(lina.rpc("delete_my_account"));
 ok("her sign-in is gone", !!(await god.auth.admin.getUserById(lina.uid)).error);
 ok("her record and Huda's are gone", !(await must(god.from("people").select("id").in("id", [me, huda]))).length && !(await must(god.from("records").select("id").in("person_id", [me, huda]))).length);
-ok("her papers are gone", !(await exists(p1)) && !(await exists(photo)) && !(await exists(loose)));
+ok("her papers are gone", !(await exists(p1)) && !(await exists(photo)) && !(await exists(loose)) && !(await exists(extra)) && !(await exists(picture)));
 ok("her link stopped", (await must(nobody.rpc("get_shared_summary", { share_token: link.token }))) === null);
 await fails("her open invitation stopped", sara.rpc("accept_invite", { invite_token: open.token }));
 ok("Maya stays with Karim, with her paper, photo and doctor", (await titles(karim, maya)) === "MMR" && (await opens(karim, p2)) && (await opens(karim, mayaPhoto)) && (await must(karim.from("doctors").select("name"))).length === 1);
+ok("Maya's second photo and note stay too", (await opens(karim, mayaExtra)) && (await must(karim.from("care_notes").select("title"))).length === 1);
 ok("Karim's own record stays", (await must(karim.from("people").select("id").eq("id", karimMe))).length === 1);
 const members = await must(god.from("family_memberships").select("user_id, role").eq("family_id", fam));
 ok("Karim, not the nanny, keeps the family now", members.length === 2 && members.find((m) => m.user_id === karim.uid).role === "keeper", members);
