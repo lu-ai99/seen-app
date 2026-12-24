@@ -7,6 +7,8 @@ import { When } from "@/components/LocalNow";
 import { getPerson, isChild, requireFamily } from "@/lib/family";
 import { firstName } from "@/lib/names";
 import { CARE, MOODS, isCarePart } from "@/lib/care";
+import { closedExtra } from "@/lib/plan";
+import { ExtraClosed } from "@/components/ExtraClosed";
 import { formatDate, isPlanned } from "@/lib/constants";
 import { addEntry, foodAllergy, removeEntry } from "../../../../care-actions";
 
@@ -47,6 +49,7 @@ export default async function Care({ params, searchParams }: {
   const page = `/app/person/${id}/care/${part}`;
   const [title, sub] = HEADS[part](name);
   const hidden = <><input type="hidden" name="person_id" value={id} /><input type="hidden" name="part" value={part} /><input type="hidden" name="area" value={area.name} /></>;
+  const closed = part === "support" && canEdit ? await closedExtra(id, "support_plan") : null;
   const mood = area.name === "Mood", reactions = part === "food" && area.name === "Reactions";
   const allergy = (food: string) => allergies.data.find((a) => a.substance.toLowerCase() === food.toLowerCase());
 
@@ -93,7 +96,12 @@ export default async function Care({ params, searchParams }: {
         {area.hint && <p className="small muted">{area.hint}</p>}
       </section>
 
-      {canEdit && !mood && (
+      {closed && (
+        <ExtraClosed why={closed} extra="support_plan" comes="A support plan comes" name={name} from={p.from}>
+          {all.length ? "Everything already written stays here. You can read it, delete it, and put it on a page for school." : "Allergies, medicines and the emergency card stay open on every plan."}
+        </ExtraClosed>
+      )}
+      {canEdit && !mood && !closed && (
         <details open={!!error}>
           <summary className="btn">Write something down</summary>
           <form action={addEntry} className="stack">{hidden}

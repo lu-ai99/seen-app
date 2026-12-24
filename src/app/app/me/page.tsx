@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { AlarmClock, Baby, BriefcaseMedical, CircleUser, Download, Flower2, HandHeart, Lock, LogOut, NotebookPen, UserPlus, Users } from "lucide-react";
+import { AlarmClock, BadgeCheck, Baby, BriefcaseMedical, CircleUser, Download, Flower2, HandHeart, Lock, LogOut, NotebookPen, UserPlus, Users } from "lucide-react";
 import { Fact, Head, Message, Tile } from "@/components/ui";
 import { ForgetSaved } from "@/components/buttons";
 import { getPeople, getSharing, requireFamily } from "@/lib/family";
 import { ageLabel } from "@/lib/constants";
+import { getPlan } from "@/lib/plan";
 
 export const metadata = { title: "Me" };
 
@@ -11,12 +12,12 @@ export default async function Me({ searchParams }: { searchParams: Promise<{ err
   const { error } = await searchParams;
   const { supabase, user, canAdd, canInviteFor, displayName } = await requireFamily();
   const { me } = await getPeople();
-  const [{ data: allergies }, { data: conditions }, { data: meds }, { data: pregnancy }, { access }] = await Promise.all([
+  const [{ data: allergies }, { data: conditions }, { data: meds }, { data: pregnancy }, { access }, plan] = await Promise.all([
     supabase.from("allergies").select("substance").eq("person_id", me?.id ?? "").order("created_at"),
     supabase.from("conditions").select("name, since").eq("person_id", me?.id ?? "").order("created_at"),
     supabase.from("medications").select("local_name").eq("person_id", me?.id ?? "").eq("is_current", true).order("created_at"),
     supabase.from("pregnancies").select("id").eq("person_id", me?.id ?? "").eq("status", "active").limit(1),
-    getSharing(),
+    getSharing(), getPlan(),
   ]);
   const others = access.filter((a) => a.person_id === me?.id).length;
   const expecting = !!me && me.sex !== "male" && !pregnancy?.length;
@@ -56,6 +57,7 @@ export default async function Me({ searchParams }: { searchParams: Promise<{ err
         <h2>My data</h2>
         <div className="tiles">
           <Tile href="/app/family" wide tone="midnight" icon={others > 0 ? Users : Lock} title="Who can see my record" sub={others > 0 ? `You and ${others} other${others === 1 ? "" : "s"}` : "Only you"} />
+          {plan && <Tile href="/app/plan" wide tone="tint" icon={BadgeCheck} title="My plan" sub={plan.limits_on ? plan.name : "Everything is open for now"} />}
           <Tile href="/app/data" icon={Download} title="My data" sub="Download, bring back or delete" wide />
           {me && <Tile href={`/app/person/${me.id}/emergency`} wide tone="red" icon={BriefcaseMedical} title="Emergency card" />}
         </div>

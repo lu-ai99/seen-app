@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { CONSENT_VERSION } from "@/lib/family";
+import { planRefusal } from "@/lib/plan";
 
 export async function completeOnboarding(formData: FormData) {
   const supabase = await createClient();
@@ -49,7 +50,7 @@ export async function completeOnboarding(formData: FormData) {
     if (error || !me) return fail("We could not start your record. Please try again.");
 
     if (joining) redirect("/app");
-    const problems: unknown[] = [];
+    const problems: ({ code?: string; details?: string | null } | null)[] = [];
     const due = text("due_date");
     if (who.includes("expecting") && due) {
       problems.push((await supabase.from("pregnancies").insert({ family_id: familyId, person_id: me.id, due_date: due })).error);
@@ -60,6 +61,7 @@ export async function completeOnboarding(formData: FormData) {
       who.includes("parent") && text("parent_name") && { full_name: text("parent_name"), relationship: "Parent", birth_date: null },
     ].filter((p) => !!p);
     if (others.length) problems.push((await supabase.from("people").insert(others.map((p) => ({ ...p, family_id: familyId })))).error);
+    if (problems.some((p) => planRefusal(p))) redirect("/app?error=" + encodeURIComponent("Your own record is ready. The Free plan is for one person, so nobody else was added."));
     if (problems.some(Boolean)) redirect("/app?error=" + encodeURIComponent("Your record is ready, but something you added was not saved. Please add it again."));
   }
   redirect(who.includes("partner") ? "/app/family/partner" : "/app");

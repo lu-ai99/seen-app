@@ -22,6 +22,11 @@ The look follows `src/app/globals.css` (colour tiles on white). Shared pieces ar
 - Doctors read shared summaries through `get_shared_summary(token)`, which returns nothing once the link expires or is revoked
 - No service-role key is used by the app
 
+## Plans and the admin page
+- Limits live in the database (`supabase/migrations/0006_plans.sql`), so changing the app cannot get round them. They start switched off.
+- `/admin` shows who is on which plan, with counts only, and changes what a plan includes. Make someone an admin with one SQL line, written at the top of 0006.
+- No payments yet. RevenueCat's messages will go to `store_event`, which only the server's own key can call.
+
 ## Setup
 1. Create a Supabase project and run the files in `supabase/migrations` in order in the SQL editor.
 2. In Supabase → Authentication → URL configuration, set the Site URL to your Vercel URL and add `<site>/auth/callback` to redirect URLs.

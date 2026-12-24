@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { getPeople, requireFamily, switchOnWomenPart, type Person } from "@/lib/family";
 import { LINK_SECTIONS, PAPER_PARTS, PRIVATE_PARTS, RECORD_TYPES, SHARE_LEVELS, packVisitNotes, todayIso } from "@/lib/constants";
 import { isTime } from "@/lib/calendar";
+import { planRefusal } from "@/lib/plan";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim() || null;
 const need = (f: FormData, k: string) => str(f, k) ?? "";
@@ -61,7 +62,7 @@ export async function addPerson(formData: FormData) {
     family_id: home.id, full_name, birth_date: str(formData, "birth_date"), home_country: str(formData, "home_country"),
     relationship: str(formData, "relationship") ?? (kind === "child" ? "Child" : kind === "parent" ? "Parent" : null),
   }).select("id").single();
-  if (error) failed(form);
+  if (error) failed(form, planRefusal(error));
   if (agreed) {
     const { error: agreedError } = await supabase.from("person_details").insert({ family_id: home.id, person_id: data!.id, agreed_how: agreed.slice(0, 200), agreed_on: todayIso() });
     if (agreedError) {
@@ -123,7 +124,7 @@ export async function addRecord(formData: FormData): Promise<SaveResult> {
     provider: str(formData, "provider") ?? outsider(doctor, person), notes: str(formData, "notes"), part: part(formData),
     doctor_id: linked(doctor, person), specialty: doctor?.specialty ?? str(formData, "specialty") ?? (pregnancy_id ? "Gynaecologist" : null),
   }).select("id").single();
-  if (error) return { error: "That was not saved. Please try again." };
+  if (error) return { error: planRefusal(error, person) ?? "That was not saved. Please try again." };
   revalidatePath("/app", "layout");
   return { id: data.id };
 }
@@ -223,13 +224,19 @@ export async function saveVisit(formData: FormData) {
   const { data, error } = id
     ? await supabase.from("records").update(fields).eq("id", id).eq("person_id", personId).eq("type", "visit").select("id")
     : await supabase.from("records").insert({ ...fields, family_id: familyId, person_id: personId, type: "visit", created_by: user.id }).select("id");
-  if (error || !data?.length) failed(form);
+  if (error || !data?.length) failed(form, planRefusal(error, person));
   // My own reminder for this visit. The phone rings from the calendar, and later from the phone app.
   const visitId = data![0].id;
   const before = [120, 1440].filter((m) => formData.getAll("remind").includes(String(m)));
-  await supabase.from("reminders").delete().eq("record_id", visitId).eq("user_id", user.id);
-  if (before.length) {
-    const { error: remindError } = await supabase.from("reminders").insert({ family_id: familyId, person_id: personId, kind: "visit", title: fields.title, record_id: visitId, minutes_before: before });
+  const mine = () => supabase.from("reminders");
+  if (!before.length) await mine().delete().eq("record_id", visitId).eq("user_id", user.id);
+  else {
+    // One that is already set is changed, not made again, so it stays when the plan no longer opens new ones
+    const changed = await mine().update({ title: fields.title, minutes_before: before }).eq("record_id", visitId).eq("user_id", user.id).select("id");
+    const { error: remindError } = changed.error || changed.data.length ? changed
+      : await mine().insert({ family_id: familyId, person_id: personId, kind: "visit", title: fields.title, record_id: visitId, minutes_before: before });
+    const refused = planRefusal(remindError, person);
+    if (refused) done(`/app/person/${personId}/summary`, { visit: visitId, error: `The visit is saved, without a reminder. ${refused}` });
     if (remindError) failed(`/app/visit?person=${personId}&id=${visitId}`, "The visit is saved, but the reminder is not. Please save it again.");
   }
   done(`/app/person/${personId}/summary`, { saved: "1", visit: data![0].id });
@@ -273,7 +280,7 @@ export async function addAllergy(formData: FormData) {
 export async function addGrowth(formData: FormData) {
   const id = need(formData, "person_id");
   const page = `/app/person/${id}/${str(formData, "from") === "profile" ? "profile" : "growth"}`;
-  const { supabase, familyId } = await requireEditable(id, page);
+  const { supabase, familyId, person } = await requireEditable(id, page);
   const weight_kg = decimal(formData, "weight_kg", 400), height_cm = decimal(formData, "height_cm", 260), head_cm = decimal(formData, "head_cm", 90);
   const numbers = [weight_kg, height_cm, head_cm];
   if (numbers.some(Number.isNaN)) failed(page, "Please check the numbers. Write them like 14.1.");
@@ -281,7 +288,7 @@ export async function addGrowth(formData: FormData) {
   const { error } = await supabase.from("growth_measurements").insert({
     family_id: familyId, person_id: id, measured_on: str(formData, "measured_on") ?? todayIso(), weight_kg, height_cm, head_cm,
   });
-  if (error) failed(page);
+  if (error) failed(page, planRefusal(error, person));
   done(page);
 }
 
@@ -386,7 +393,7 @@ export async function recordBirth(formData: FormData) {
   }))).select("id, full_name");
   if (error || !babies?.length) {
     await supabase.from("pregnancies").update({ status: "active" }).eq("id", pregnancyId);
-    return failed(form);
+    return failed(form, planRefusal(error, mother));
   }
   const idOf = names.map((n, i) => babies.filter((b) => b.full_name === n)[names.slice(0, i).filter((x) => x === n).length].id);
   const growth = idOf.flatMap((person_id, i) => (weights[i] ? [{ family_id: familyId, person_id, measured_on: birth_date, weight_kg: weights[i], notes: "At birth" }] : []));
@@ -411,7 +418,7 @@ export async function createShareLink(formData: FormData) {
   const kind = asked === "emergency" || asked === "school" ? asked : "summary";
   const page = `/app/person/${personId}/share${kind === "summary" ? "" : `?kind=${kind}`}`;
   const form = kind === "school" ? `/app/person/${personId}/school` : page;
-  const { supabase, familyId, user } = await requireEditable(personId, form);
+  const { supabase, familyId, user, person } = await requireEditable(personId, form);
   const days = [1, 7, 30].find((d) => String(d) === str(formData, "days")) ?? 1;
 
   // The emergency card always shows the same things. For the others, only what was switched on goes in.
@@ -426,7 +433,7 @@ export async function createShareLink(formData: FormData) {
   const { data, error } = await supabase.from("share_links").insert({
     family_id: familyId, person_id: personId, created_by: user.id, kind, expires_at: new Date(Date.now() + days * 86400000).toISOString(), ...choice,
   }).select("id").single();
-  if (error) failed(form, "The link was not made. Please try again.");
+  if (error) failed(form, planRefusal(error, person) ?? "The link was not made. Please try again.");
   done(page, { link: data!.id });
 }
 
@@ -460,7 +467,7 @@ export async function createInvite(formData: FormData) {
     family_id: familyId, label: label.slice(0, 80), created_by: user.id, role: as === "helper" ? "viewer" : "editor",
     child_ids: as === "partner" ? [] : child_ids, child_level: as === "parent" ? "manager" : "helper",
   }).select("id").single();
-  if (error) failed(form, "The invitation was not made. Please try again.");
+  if (error) failed(form, planRefusal(error, about[0]) ?? "The invitation was not made. Please try again.");
   done("/app/family", { invite: data!.id });
 }
 
@@ -503,7 +510,7 @@ export async function addHelper(formData: FormData) {
   const page = `/app/person/${pid}/helper`;
   const { supabase } = await requireFamily();
   const { error } = await supabase.rpc("add_helper", { pid, member: need(formData, "member") });
-  if (error) failed(page);
+  if (error) failed(page, planRefusal(error, (await getPeople()).people.find((p) => p.id === pid)));
   done(page);
 }
 

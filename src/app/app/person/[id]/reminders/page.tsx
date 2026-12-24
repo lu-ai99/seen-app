@@ -11,6 +11,8 @@ import { WEEKDAYS, medicineEvents, whenText, type Reminder } from "@/lib/reminde
 import { formatDate } from "@/lib/constants";
 import { changeReminder, addReminder } from "../../../care-actions";
 import { TimeFields } from "./TimeFields";
+import { closedExtra } from "@/lib/plan";
+import { ExtraClosed } from "@/components/ExtraClosed";
 
 export const metadata = { title: "Reminders" };
 
@@ -25,7 +27,9 @@ export default async function Reminders({ params, searchParams }: { params: Prom
   const current = meds.data.filter((m) => m.is_current);
   const hidden = <input type="hidden" name="person_id" value={id} />;
 
-  if (adding) {
+  const closed = isMe ? null : await closedExtra(id, "reminders_others");
+
+  if (adding && !closed) {
     return (
       <>
         <Back href={page} />
@@ -56,7 +60,7 @@ export default async function Reminders({ params, searchParams }: { params: Prom
   if (loadError) throw new Error("Could not load the reminders");
   // A medicine that is no longer taken does not ring
   const list = (data as Reminder[]).filter((r) => !r.medication_id || current.some((m) => m.id === r.medication_id));
-  if (!list.length && !changed && !error) redirect(`${page}?new=1`);
+  if (!list.length && !changed && !error && !closed) redirect(`${page}?new=1`);
   const change = (r: Reminder, to: string, label: string) => <form action={changeReminder}>{hidden}<input type="hidden" name="id" value={r.id} /><input type="hidden" name="to" value={to} /><button className="link">{label}</button></form>;
   return (
     <>
@@ -81,7 +85,11 @@ export default async function Reminders({ params, searchParams }: { params: Prom
           <div className="line">{change(r, r.is_on ? "off" : "on", r.is_on ? "Turn it off" : "Turn it on")}{change(r, "remove", "Remove")}</div>
         </div>
       ))}
-      <AddLink href={`${page}?new=1`}>Add a reminder</AddLink>
+      {closed ? (
+        <ExtraClosed why={closed} extra="reminders_others" comes="Reminders for people you look after come" name={name} from={p.from}>
+          {list.length ? "Reminders you already set keep working. " : ""}Reminders for yourself are open on every plan.
+        </ExtraClosed>
+      ) : <AddLink href={`${page}?new=1`}>Add a reminder</AddLink>}
       <p className="small muted">The web app cannot ring by itself. Your calendar does it, on any phone. <Link href="/app">Today’s times</Link> also show on your first screen.</p>
     </>
   );
