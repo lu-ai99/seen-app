@@ -4,6 +4,8 @@ import Link from "next/link";
 import { Back, Head, Message, Point } from "@/components/ui";
 import { Submit } from "@/components/buttons";
 import { getPeople, requireFamily } from "@/lib/family";
+import { getLimits, peopleFull } from "@/lib/plan";
+import { PlanFull } from "@/components/PlanFull";
 import { todayIso } from "@/lib/constants";
 import { addPerson } from "../../actions";
 
@@ -14,6 +16,19 @@ export default async function NewPerson({ searchParams }: { searchParams: Promis
   const { canAdd } = await requireFamily();
   if (!canAdd) redirect("/app");
   const { children } = await getPeople();
+
+  const plan = await getLimits();
+  if (plan && peopleFull(plan)) {
+    return (
+      <>
+        <Back href="/app" />
+        <Head title="Add someone" />
+        <PlanFull title={`Your ${plan.name} plan is full`}>
+          It has room for {plan.max_people === 1 ? "one person" : `${plan.max_people} people`}. Everyone you already added is still here, and you can still see, download and delete everything.
+        </PlanFull>
+      </>
+    );
+  }
 
   if (!kind) {
     return (

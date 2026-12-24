@@ -6,6 +6,8 @@ import { SendLink, Submit } from "@/components/buttons";
 import { DayChips } from "@/components/fields";
 import { getPerson, requireFamily, siteOrigin } from "@/lib/family";
 import { LINK_SECTIONS, PRIVATE_PARTS, formatDate } from "@/lib/constants";
+import { getLimits } from "@/lib/plan";
+import { PlanFull } from "@/components/PlanFull";
 import { createShareLink, revokeShareLink } from "../../../actions";
 
 export const metadata = { title: "Share" };
@@ -30,6 +32,8 @@ export default async function SharePage({ params, searchParams }: {
   const { data: links, error: loadError } = await supabase.from("share_links").select("id, token, expires_at").eq("person_id", id)
     .eq("kind", chosen).eq("revoked", false).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false });
   if (loadError) throw new Error("Could not load your links");
+  const plan = chosen === "summary" ? await getLimits() : null;
+  const full = !!plan && plan.max_links !== null && links.length >= plan.max_links;
   const parts = PRIVATE_PARTS.filter((p) => !p.women || person.sex !== "male");
   const link = links.find((l) => l.id === linkId);
   const stop = (l: { id: string }, className: string, label: string) => (
@@ -67,7 +71,12 @@ export default async function SharePage({ params, searchParams }: {
       <Message error={error} saved={stopped && "The link no longer works."} />
       {chosen === "emergency" && <Point icon={FileText} title="They see the emergency card">Allergies, medicines, conditions, blood type and who to call. Private items stay off</Point>}
       {chosen === "school" && <Link className="btn" href={`/app/person/${id}/school`}>Make a new page for school</Link>}
-      {chosen !== "school" && (
+      {full && (
+        <PlanFull title="Your doctor’s link is still open">
+          Your {plan.name} plan has {plan.max_links === 1 ? "one link" : `${plan.max_links} links`} at a time. Send the same one again, or stop it below to make a new one.
+        </PlanFull>
+      )}
+      {chosen !== "school" && !full && (
         <form action={createShareLink} className="stack">
           <input type="hidden" name="person_id" value={id} /><input type="hidden" name="kind" value={chosen} />
           {chosen === "summary" && (
