@@ -40,7 +40,7 @@ export default async function Profile({ params, searchParams }: {
 }) {
   const { id } = await params;
   const { edit, saved, removed, error } = await searchParams;
-  const { supabase, familyId } = await requireFamily();
+  const { supabase } = await requireFamily();
   const { person: p, isMe, canEdit } = await getPerson(id);
   const title = isMe ? "My profile" : `${firstName(p.full_name)}’s profile`;
 
@@ -97,7 +97,7 @@ export default async function Profile({ params, searchParams }: {
       <Head title={title} sub={canEdit ? "Fill in what you know. The rest can wait." : "Shared with you to read."} />
       <Message error={error} saved={saved ? "Saved." : removed && "Removed."} />
 
-      <ProfilePhoto key={photo ? "photo" : "none"} familyId={familyId} personId={id} name={p.full_name} url={photo} canEdit={canEdit} />
+      <ProfilePhoto key={photo ? "photo" : "none"} familyId={p.family_id} personId={id} name={p.full_name} url={photo} canEdit={canEdit} />
 
       <section className="section">
         <h2>About</h2>
