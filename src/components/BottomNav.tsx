@@ -1,16 +1,17 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Clock, House, Stethoscope, User } from "lucide-react";
+import { ChartColumn, Clock, House, Stethoscope, User } from "lucide-react";
 
 const TABS = [
   { href: "/app", label: "Home", icon: House },
   { href: "/app/history", label: "History", icon: Clock },
+  { href: "/app/analytics", label: "Analytics", icon: ChartColumn },
   { href: "/app/doctors", label: "Doctors", icon: Stethoscope },
   { href: "/app/me", label: "Me", icon: User },
 ];
 
-/** Shown on the four main screens only, as in the confirmed design. */
+/** Shown on the five main screens only, as in the confirmed design. */
 export function BottomNav() {
   const path = usePathname();
   if (!TABS.some((t) => t.href === path)) return null;

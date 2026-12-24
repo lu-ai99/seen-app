@@ -2,10 +2,10 @@ import { PAPER_PARTS, RECORD_TYPES, SPECIALTY_GROUPS, specialtyName } from "@/li
 
 export type DoctorOption = { id: string; name: string; specialty: string | null };
 
-export function SpecialtySelect({ value }: { value?: string | null }) {
+export function SpecialtySelect({ value, name = "specialty" }: { value?: string | null; name?: string }) {
   return (
     <label className="field"><span>Kind of doctor</span>
-      <select name="specialty" defaultValue={specialtyName(value) ?? ""}>
+      <select name={name} defaultValue={specialtyName(value) ?? ""}>
         <option value="">Not sure</option>
         {SPECIALTY_GROUPS.map((g) => <optgroup key={g.group} label={g.group}>{g.items.map((i) => <option key={i}>{i}</option>)}</optgroup>)}
       </select>

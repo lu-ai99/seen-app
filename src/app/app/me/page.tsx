@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlarmClock, BadgeCheck, Baby, BriefcaseMedical, CircleUser, Download, Flower2, HandHeart, Lock, LogOut, NotebookPen, UserPlus, Users } from "lucide-react";
+import { AlarmClock, BadgeCheck, Baby, BriefcaseMedical, ChartLine, CircleUser, Download, Flower2, HandHeart, Layers, Lock, LogOut, NotebookPen, UserPlus, Users } from "lucide-react";
 import { Fact, Head, Message, Tile } from "@/components/ui";
 import { ForgetSaved } from "@/components/buttons";
 import { getPeople, getSharing, requireFamily } from "@/lib/family";
@@ -33,6 +33,8 @@ export default async function Me({ searchParams }: { searchParams: Promise<{ err
           <div className="tiles">
             <Tile href={`/app/person/${me.id}/notes`} tone="lime" icon={NotebookPen} title="My notes" sub="Medicines and what happened" />
             <Tile href={`/app/person/${me.id}/reminders`} icon={AlarmClock} title="Reminders" sub="Medicine times" />
+            <Tile href={`/app/person/${me.id}/results`} tone="tint" icon={ChartLine} title="Results over time" sub="Numbers from my lab papers" />
+            <Tile href={`/app/person/${me.id}/conditions`} icon={Layers} title="Long-term conditions" sub="Each one in one place" />
             {me.sex !== "male" && <Tile href={`/app/person/${me.id}/women`} wide tone="lilac" icon={Flower2} title="Women’s health" sub="Only you can see it" />}
           </div>
           <div className="stack tight">

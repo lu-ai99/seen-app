@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Apple, AlarmClock, Baby, Backpack, BriefcaseMedical, CalendarPlus, CircleUser, FileText, NotebookPen, Puzzle, HandHeart, Ruler, Share, Syringe } from "lucide-react";
+import { Apple, AlarmClock, Baby, Backpack, BriefcaseMedical, CalendarPlus, CircleUser, FileText, NotebookPen, Puzzle, ChartLine, Layers, Stethoscope, HandHeart, Ruler, Share, Syringe } from "lucide-react";
 import { AddLink, Back, Fact, Head, Message, RecordRow, Tile } from "@/components/ui";
 import { getPerson, isChild, requireFamily, saysMe } from "@/lib/family";
 import { firstName } from "@/lib/names";
@@ -52,6 +52,9 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
         {full && <Tile href={`/app/history?person=${id}&type=vaccine`} tone="lime" icon={Syringe} title="Vaccines" sub={vaccines ? `${vaccines} kept` : "Nothing yet"} wide={!child} />}
         {full && <Tile href={`/app/person/${id}/profile`} icon={CircleUser} title="Profile" sub="Photo, details and allergies" />}
         {page && <Tile href={`/app/person/${id}/summary`} icon={FileText} title="Page for a doctor" sub="One clear page" wide={!full} />}
+        {full && <Tile href={`/app/person/${id}/results`} tone="tint" icon={ChartLine} title="Results over time" sub="Numbers from lab papers" />}
+        {full && <Tile href={`/app/person/${id}/conditions`} icon={Layers} title="Long-term conditions" sub="Each one in one place" />}
+        {canEdit && <Tile href={`/app/person/${id}/specialty`} wide icon={Stethoscope} title="Page for one specialty" sub="Only the papers you pick" />}
         {(canEdit || person.access === "helper" || !!notes.count) && <Tile href={`/app/person/${id}/notes`} tone="lilac" icon={NotebookPen} title="Notes" sub="Medicines and what happened" wide={!canEdit} />}
         {full && canEdit && <Tile href={`/app/person/${id}/reminders`} icon={AlarmClock} title="Reminders" sub="Medicine times" />}
         {child && full && <Tile href={`/app/person/${id}/care/food`} tone="lime" icon={Apple} title="Food" sub="Feeding and reactions" />}

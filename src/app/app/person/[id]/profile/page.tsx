@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import { Image as ImageIcon, X } from "lucide-react";
 import { Back, Fact, Head, Message, Tile } from "@/components/ui";
@@ -8,18 +9,19 @@ import { firstName } from "@/lib/names";
 import { BLOOD_TYPES, formatDate, partLabel, todayIso } from "@/lib/constants";
 import { ProfilePhoto } from "./ProfilePhoto";
 import { saveInsurance } from "../../../care-actions";
-import { addAllergy, addCondition, addGrowth, addMedication, removeItem, updatePerson } from "../../../actions";
+import { addAllergy, addCondition, addGrowth, addMedication, removeItem, saveMedicineDays, updatePerson } from "../../../actions";
 
 export const metadata = { title: "Profile" };
 
 function Items({ title, add, table, personId, items, canEdit, children }: {
-  title: string; add: string; table: string; personId: string; canEdit: boolean; items: { id: string; text: string; sub?: string }[]; children: React.ReactNode;
+  title: string; add?: string; table: string; personId: string; canEdit: boolean; items: { id: string; text: string; sub?: string; more?: React.ReactNode }[]; children?: React.ReactNode;
 }) {
   return (
     <section>
       <h2>{title}</h2>
       {items.map((i) => (
-        <div key={i.id} className="line">
+        <Fragment key={i.id}>
+        <div className="line">
           <span><strong>{i.text}</strong>{i.sub && <><br /><span className="small muted">{i.sub}</span></>}</span>
           {canEdit && (
             <form action={removeItem}>
@@ -28,9 +30,11 @@ function Items({ title, add, table, personId, items, canEdit, children }: {
             </form>
           )}
         </div>
+        {canEdit && i.more}
+        </Fragment>
       ))}
       {!items.length && <p className="muted">None written down</p>}
-      {canEdit && <details><summary className="link">{add}</summary>{children}</details>}
+      {canEdit && children && <details><summary className="link">{add}</summary>{children}</details>}
     </section>
   );
 }
@@ -78,7 +82,7 @@ export default async function Profile({ params, searchParams }: {
 
   const [allergies, meds, conditions, sizes, photo, details, pictures] = await Promise.all([
     supabase.from("allergies").select("*").eq("person_id", id).order("created_at"),
-    supabase.from("medications").select("*").eq("person_id", id).eq("is_current", true).order("created_at"),
+    supabase.from("medications").select("*").eq("person_id", id).order("created_at"),
     supabase.from("conditions").select("*").eq("person_id", id).order("created_at"),
     supabase.from("growth_measurements").select("height_cm, weight_kg").eq("person_id", id).order("measured_on", { ascending: false }).order("created_at", { ascending: false }),
     photoUrl(id),
@@ -88,6 +92,22 @@ export default async function Profile({ params, searchParams }: {
   if (allergies.error || meds.error || conditions.error || sizes.error || details.error) throw new Error("Could not load the profile");
   const personId = <input type="hidden" name="person_id" value={id} />;
   const none = "Not recorded";
+  const medicine = (m: (typeof meds.data)[number]) => ({
+    id: m.id as string, text: [m.local_name, m.strength].filter(Boolean).join(", "),
+    sub: [m.started_on && `${m.is_current ? "Since" : "From"} ${formatDate(m.started_on)}`, m.stopped_on && `stopped ${formatDate(m.stopped_on)}`, m.generic_name && `Also called ${m.generic_name}`, m.country, m.part && `Private: ${partLabel(m.part)}`].filter(Boolean).join(", "),
+    more: (
+      <details><summary className="link" aria-label={`Dates of ${m.local_name}`}>{m.is_current ? "Add dates, or say it was stopped" : "Change the dates"}</summary>
+        <form action={saveMedicineDays} className="stack">{personId}<input type="hidden" name="id" value={m.id} />
+          <div className="two">
+            <label className="field"><span>First day</span><input type="date" name="started_on" max={todayIso()} defaultValue={m.started_on ?? ""} /></label>
+            <label className="field"><span>Last day</span><input type="date" name="stopped_on" max={todayIso()} defaultValue={m.stopped_on ?? ""} /></label>
+          </div>
+          <p className="small muted">Leave the last day empty if it is still taken. With a last day, it leaves the emergency card and its reminders in SEEN stop. An alarm in your own calendar stays until you delete it there.</p>
+          <Submit>Save the dates</Submit>
+        </form>
+      </details>
+    ),
+  });
   const height = sizes.data.find((m) => m.height_cm)?.height_cm;
   const weight = sizes.data.find((m) => m.weight_kg)?.weight_kg;
 
@@ -133,16 +153,18 @@ export default async function Profile({ params, searchParams }: {
         </form>
       </Items>
       <Items title="Current medicines" add="Add a medicine" table="medications" personId={id} canEdit={canEdit}
-        items={(meds.data ?? []).map((m) => ({ id: m.id, text: [m.local_name, m.strength].filter(Boolean).join(", "), sub: [m.generic_name && `Also called ${m.generic_name}`, m.country, m.part && `Private: ${partLabel(m.part)}`].filter(Boolean).join(", ") }))}>
+        items={meds.data.filter((m) => m.is_current).map(medicine)}>
         <form action={addMedication} className="stack">{personId}
           <label className="field"><span>Name on the box</span><input name="local_name" required /></label>
           <label className="field"><span>Strength and how often, as printed</span><input name="strength" /></label>
           <label className="field"><span>Other name, if the box shows one</span><input name="generic_name" /></label>
           <label className="field"><span>Country it is from</span><input name="country" /></label>
+          <label className="field"><span>First day, if you know it</span><input type="date" name="started_on" max={todayIso()} /></label>
           <PrivateSelect />
           <Submit>Save</Submit>
         </form>
       </Items>
+      {meds.data.some((m) => !m.is_current) && <Items title="Medicines stopped" table="medications" personId={id} canEdit={canEdit} items={meds.data.filter((m) => !m.is_current).map(medicine)} />}
       <Items title="Conditions" add="Add a condition" table="conditions" personId={id} canEdit={canEdit} items={(conditions.data ?? []).map((c) => ({ id: c.id, text: c.name, sub: [c.since && `Since ${c.since}`, c.part && `Private: ${partLabel(c.part)}`].filter(Boolean).join(", ") }))}>
         <form action={addCondition} className="stack">{personId}
           <label className="field"><span>Condition</span><input name="name" required /></label>

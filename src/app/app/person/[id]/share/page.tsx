@@ -29,7 +29,7 @@ export default async function SharePage({ params, searchParams }: {
   const chosen = kind === "emergency" || kind === "school" ? kind : "summary";
   const look = KINDS[chosen];
   const here = `/app/person/${id}/share${chosen === "summary" ? "" : `?kind=${chosen}`}`;
-  const { data: links, error: loadError } = await supabase.from("share_links").select("id, token, expires_at").eq("person_id", id)
+  const { data: links, error: loadError } = await supabase.from("share_links").select("id, token, expires_at, record_ids, specialty").eq("person_id", id)
     .eq("kind", chosen).eq("revoked", false).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false });
   if (loadError) throw new Error("Could not load your links");
   const plan = chosen === "summary" && !person.from ? await getLimits() : null; // my plan says nothing about a person of another family
@@ -88,6 +88,7 @@ export default async function SharePage({ params, searchParams }: {
               </fieldset>
             </>
           )}
+          {chosen === "summary" && <Link className="link" href={`/app/person/${id}/specialty`}>Pick the papers one by one instead</Link>}
           <DayChips value={chosen === "emergency" ? 30 : 1} />
           <Submit busy="Making it">Make the link</Submit>
         </form>
@@ -97,7 +98,7 @@ export default async function SharePage({ params, searchParams }: {
           <h2>Links that work now</h2>
           {links.map((l) => (
             <div key={l.id} className="line">
-              <Link className="link" href={`${here}${chosen === "summary" ? "?" : "&"}link=${l.id}`}>Until {formatDate(l.expires_at)}</Link>
+              <Link className="link" href={`${here}${chosen === "summary" ? "?" : "&"}link=${l.id}`}>{l.record_ids ? `${l.specialty ?? "Picked papers"}, until` : "Until"} {formatDate(l.expires_at)}</Link>
               {stop(l, "link", "Stop")}
             </div>
           ))}
