@@ -1,3 +1,3 @@
 export default function Loading() {
-  return <p className="muted" role="status">Opening…</p>;
+  return <p className="muted opening" role="status">Opening…</p>;
 }
