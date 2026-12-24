@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { Message } from "@/components/ui";
-import { Cover } from "@/components/cover/Cover";
+import { Leaf, Logo, Message } from "@/components/ui";
 
 export default async function Welcome({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {
   const { deleted } = await searchParams;
@@ -9,7 +8,10 @@ export default async function Welcome({ searchParams }: { searchParams: Promise<
   const { data: { user } } = await supabase.auth.getUser();
   return (
     <main className="shell welcome">
-      <Cover />
+      <div className="cover">
+        <Leaf color="#00C4A7" className="one" /><Leaf color="#C6A4E8" className="two" /><span className="dot" />
+        <Logo onDark />
+      </div>
       <Message saved={deleted && !user && "Your account is deleted. Take care."} />
       <header className="stack">
         <h1>Your whole health history, in one place</h1>
