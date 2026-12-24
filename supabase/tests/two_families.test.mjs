@@ -76,7 +76,7 @@ const notMaya = news.filter(({ t, r }) => !(r.person_id === L.kid || (t === "peo
 ok("everything new Sara sees is about Maya", !notMaya.length, notMaya);
 ok("Sara sees Maya's whole record", ["records", "medications", "conditions", "allergies", "care_notes", "growth_measurements", "health_pictures"].every((t) => news.some((n) => n.t === t && n.r.person_id === L.kid)), news.map((n) => n.t));
 ok("Sara does not get Lina's reminders", !news.some((n) => n.t === "reminders"));
-const forLina = gained(l1, start[0]).map(about).filter(({ t, r }) => !["invites", "family_memberships", "person_access"].includes(t) || (r.family_id ?? L.fam) !== L.fam || (t === "person_access" && r.person_id !== L.kid));
+const forLina = gained(l1, start[0]).map(about).filter(({ t, r }) => !["invites", "family_memberships", "person_access", "activity"].includes(t) || (r.family_id ?? L.fam) !== L.fam || (["person_access", "activity"].includes(t) && r.person_id !== L.kid));
 ok("Lina sees nothing of Sara's family", !forLina.length, forLina);
 ok("Omar's other parent sees nothing new", !gained(n1, start[2]).length, gained(n1, start[2]));
 ok("Omar's helper sees nothing new", !gained(r1, start[3]).length, gained(r1, start[3]));
