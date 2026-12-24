@@ -1,6 +1,6 @@
 -- SEEN: a 30-day bin for records, and deleting an account
 --
--- DRAFT. Not live. Needs lulu's yes before it runs on the real database, and goes after 0005 and 0006.
+-- Live since 2026-12-24 (lulu said yes). Goes after 0005.
 --
 --   * A deleted record leaves every screen, page and link at once. Whoever keeps the record can
 --     bring it back for 30 days.

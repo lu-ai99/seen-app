@@ -1,4 +1,4 @@
--- SEEN 0005: DRAFT. NOT RUN ANYWHERE YET. Goes to the live database only with lulu's own yes.
+-- SEEN 0005. Live since 2026-12-24 (lulu said yes).
 --
 -- Only adds. No table, column or row is removed, and nobody loses or gains access to anything already saved.
 --   * a plain "private" mark for records, medicines and conditions
