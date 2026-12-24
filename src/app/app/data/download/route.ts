@@ -49,7 +49,7 @@ export async function GET() {
       + (photos.get(p.id) ? `<p><a href="${esc(photos.get(p.id))}">Photo</a></p>` : "")
       + list("In an emergency", [text(p.emergency_contact_name, p.emergency_contact_phone), esc(p.emergency_notes)].filter(Boolean))
       + list("Allergies", of(allergies).map((a) => text(a.substance, a.reaction)))
-      + list("Medicines", of(meds).map((m) => text(m.local_name, m.strength, m.generic_name, m.country, !m.is_current && "not current")))
+      + list("Medicines", of(meds).map((m) => text(m.local_name, m.strength, m.generic_name, m.country, m.started_on && `started ${formatDate(String(m.started_on))}`, m.stopped_on ? `stopped ${formatDate(String(m.stopped_on))}` : !m.is_current && "not current")))
       + list("Conditions", of(conditions).map((c) => {
         const kept = items.filter((i) => i.condition_id === c.id).map((i) => i.test_name ?? meds.find((m) => m.id === i.medication_id)?.local_name ?? records.find((r) => r.id === i.record_id)?.title);
         return text(c.name, c.since && `since ${c.since}`) + (kept.some(Boolean) ? `. Kept with it: ${text(...kept)}` : "");

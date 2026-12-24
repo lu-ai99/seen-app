@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getPeople, requireFamily, switchOnWomenPart, type Person } from "@/lib/family";
-import { LINK_SECTIONS, MAX_PICKED, SPECIALTIES, PAPER_PARTS, PRIVATE_PARTS, RECORD_TYPES, SHARE_LEVELS, packVisitNotes, todayIso } from "@/lib/constants";
+import { LINK_SECTIONS, MAX_PICKED, SPECIALTIES, PAPER_PARTS, PRIVATE_PARTS, RECORD_TYPES, SHARE_LEVELS, daysFrom, packVisitNotes, todayIso } from "@/lib/constants";
 import { isTime } from "@/lib/calendar";
 import { planRefusal } from "@/lib/plan";
 
@@ -244,16 +244,36 @@ export async function saveVisit(formData: FormData) {
 
 // ---------- Medicines, conditions, allergies, growth ----------
 
+/** A day someone may leave empty. It cannot be later than today, give or take a day for where they are. */
+function pastDay(formData: FormData, key: string, page: string) {
+  const day = str(formData, key);
+  if (day && (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(day)) || day > daysFrom(todayIso(), 1))) failed(page, "Please check the date. It cannot be in the future.");
+  return day;
+}
+
 export async function addMedication(formData: FormData) {
   const id = need(formData, "person_id");
   const page = `/app/person/${id}/profile`;
   const { supabase, familyId } = await requireEditable(id, page);
   const local_name = str(formData, "local_name") ?? failed(page, "Please write the medicine’s name.");
+  const started_on = pastDay(formData, "started_on", page);
   const { error } = await supabase.from("medications").insert({
     family_id: familyId, person_id: id, local_name, country: str(formData, "country"),
-    generic_name: str(formData, "generic_name"), strength: str(formData, "strength"), part: part(formData),
+    generic_name: str(formData, "generic_name"), strength: str(formData, "strength"), part: part(formData), started_on,
   });
   if (error) failed(page);
+  done(page);
+}
+
+/** A last day means it was stopped. Emptying it puts the medicine back with the ones taken now. */
+export async function saveMedicineDays(formData: FormData) {
+  const id = need(formData, "person_id");
+  const page = `/app/person/${id}/profile`;
+  const { supabase } = await requireEditable(id, page);
+  const started_on = pastDay(formData, "started_on", page), stopped_on = pastDay(formData, "stopped_on", page);
+  if (started_on && stopped_on && stopped_on < started_on) failed(page, "The last day is before the first day. Please check the two dates.");
+  const { data, error } = await supabase.from("medications").update({ started_on, stopped_on, is_current: !stopped_on }).eq("id", need(formData, "id")).eq("person_id", id).select("id");
+  if (error || !data?.length) failed(page);
   done(page);
 }
 

@@ -17,7 +17,7 @@ const WORDS: Record<string, [string, string, string?]> = {
   record: ["added a record", "added # records", "history"], record_gone: ["deleted a record", "deleted # records"], record_back: ["brought back a record", "brought back # records", "history"],
   note: ["wrote a note", "wrote # notes", "notes"], growth: ["added a measurement", "added # measurements", "growth"], result: ["added a result", "added # results", "results"],
   picture: ["added a health picture", "added # health pictures", "pictures"], link: ["made a link", "made # links", "share"],
-  medicine: ["added a medicine", "added # medicines", "profile"], medicine_gone: ["removed a medicine", "removed # medicines", "profile"],
+  medicine: ["added a medicine", "added # medicines", "profile"], medicine_stopped: ["marked a medicine as stopped", "marked # medicines as stopped", "profile"], medicine_gone: ["removed a medicine", "removed # medicines", "profile"],
   allergy: ["added an allergy", "added # allergies", "profile"], allergy_gone: ["removed an allergy", "removed # allergies", "profile"],
   condition: ["added a condition", "added # conditions", "conditions"], condition_gone: ["removed a condition", "removed # conditions", "conditions"],
   food: ["wrote about food", "wrote about food # times", "care/food"], support: ["added to the support plan", "added # things to the support plan", "care/support"],

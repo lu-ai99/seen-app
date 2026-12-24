@@ -279,6 +279,10 @@ input[type="file"] { width: 100%; font: inherit; }
 .counts small { display: block; font-size: 14px; font-weight: 500; }
 .counts i { display: block; min-width: 8px; height: 12px; margin-top: 6px; border-radius: 0 4px 4px 0; background: var(--midnight); }
 .card.tint .counts i { background: var(--teal-ink); }
+.counts .days { text-align: end; font-weight: 600; }
+.track { position: relative; height: 12px; margin-top: 6px; border-radius: 6px; background: rgb(0 122 110 / 0.16); overflow: hidden; }
+.card.tint .track i { position: absolute; top: 0; margin: 0; border-radius: 6px; }
+.card.tint .track i.past { background: #7fa9a4; }
 .locked { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: 8px; font-size: 14px; vertical-align: bottom; }
 .mini .locked { display: flex; margin: 0; }
 .bars { display: flex; align-items: flex-end; gap: 6px; margin-top: 16px; }

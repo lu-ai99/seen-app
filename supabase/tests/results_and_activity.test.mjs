@@ -126,6 +126,15 @@ await count("nobody signed out reads any", 0, nobody.from("activity").select("id
 await refused("nobody can write one", lina.from("activity").insert({ person_id: maya, what: "note" }).select("id"));
 await refused("or delete one", lina.from("activity").delete().eq("person_id", maya).select("id"));
 
+// ---- The days of a medicine ----
+const syrup = await made(lina, "medications", maya, { local_name: "Syrup", started_on: day(-9) });
+const days = (who, d) => who.from("medications").update(d).eq("id", syrup).select("id");
+await refused("a last day before the first", days(lina, { stopped_on: day(-10), is_current: false }));
+await refused("stopped and still taken", days(lina, { stopped_on: day(-1) }));
+await refused("a helper cannot stop a medicine", days(rosa, { stopped_on: day(-1), is_current: false }));
+ok("the other parent can", (await must(days(karim, { stopped_on: day(-1), is_current: false }))).length === 1);
+ok("and it is in the family activity", (await feed(lina)).some((x) => x.what === "medicine_stopped" && x.actor_id === karim.uid));
+
 // ---- Plans ----
 const link2 = () => link(lina, [blood]);
 await limits(true);

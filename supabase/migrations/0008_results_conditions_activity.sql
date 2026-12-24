@@ -5,6 +5,7 @@
 --   * numbers copied by hand from lab papers, to see one test over time
 --   * what belongs to a long-term condition: papers, medicines and tests
 --   * a doctor's link made of papers picked one by one, for one specialty
+--   * the day a medicine was started and stopped, both only if someone writes them
 --   * what others in the family did in a child's record, or in the record of someone cared for
 
 begin;
@@ -29,6 +30,11 @@ create table public.lab_values (
 );
 create index on public.lab_values (person_id, measured_on);
 create index on public.lab_values (record_id);
+
+-- A medicine with a last day is one that was stopped, so it leaves the emergency card and every page of medicines taken now.
+alter table public.medications add column started_on date, add column stopped_on date,
+  add constraint medications_days_in_order check (stopped_on >= started_on),
+  add constraint medications_stopped_is_not_current check (stopped_on is null or not is_current);
 
 -- ---------- 2. A long-term condition ----------
 alter table public.conditions add constraint conditions_id_person unique (id, person_id);
@@ -201,6 +207,8 @@ do $$ declare x record; begin
     execute format('create trigger write_activity_%s after %s on public.%I for each row execute function private.write_activity(%L)', x.op, x.op, x.tab, x.did);
   end loop;
 end $$;
+create trigger write_activity_stop after update of is_current on public.medications for each row
+  when (old.is_current and not new.is_current) execute function private.write_activity('medicine_stopped');
 create trigger write_activity_bin after update of deleted_at on public.records for each row
   when (old.deleted_at is null and new.deleted_at is not null) execute function private.write_activity('record_gone');
 create trigger write_activity_back after update of deleted_at on public.records for each row

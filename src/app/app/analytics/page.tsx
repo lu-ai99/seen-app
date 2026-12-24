@@ -3,7 +3,7 @@ import { FlaskConical, Lock, NotebookPen, Pill, Ruler, Stethoscope, type LucideI
 import { AnalyticsFilters, type Filter } from "@/components/AnalyticsFilters";
 import { AnalyticsLine } from "@/components/AnalyticsLine";
 import { Head } from "@/components/ui";
-import { PERIODS, countDays, countWords, periodStart, type Dot } from "@/lib/analytics";
+import { PERIODS, countDays, countWords, periodStart, place, type Dot } from "@/lib/analytics";
 import { formatDate, isPlanned, nameWithAge, pregnancyProgress, todayIso } from "@/lib/constants";
 import { isChild, pickName, pickPerson, requireFamily, shortName, womenParts } from "@/lib/family";
 import { firstName } from "@/lib/names";
@@ -15,6 +15,7 @@ export const metadata = { title: "Analytics" };
 type Query = { person?: string; what?: string; period?: string; test?: string };
 type Measure = { name: string; unit: string; dots: Dot[] };
 type Note = { kind: "medicine" | "event"; title: string; detail: string | null; happened_on: string; is_private: boolean };
+type Medicine = { id: string; local_name: string; strength: string | null; part: string | null; is_current: boolean; started_on: string | null; stopped_on: string | null };
 type Size = { id: string; measured_on: string; weight_kg: number | null; height_cm: number | null; head_cm: number | null };
 
 const SIZES = [
@@ -58,6 +59,10 @@ function Top({ name, icon: Icon }: { name: string; icon: LucideIcon }) {
   return <div className="card-top"><h2>{name}</h2><Icon aria-hidden /></div>;
 }
 
+const Private = ({ some }: { some?: number }) => <span className="locked"><Lock size={16} aria-hidden />{some ? `${some} private` : "private"}</span>;
+/** "3 Sep 2026", where two dates share a line with a name. */
+const brief = (iso: string) => formatDate(iso).replace(/[a-z]{3,} (?=\d{4})/i, (m) => `${m.slice(0, 3)} `);
+
 function Empty({ name, icon, tone = "grey", text, add }: { name: string; icon: LucideIcon; tone?: string; text: string; add?: { href: string; label: string } | false }) {
   return (
     <section className={`card ${tone}`}>
@@ -69,17 +74,17 @@ function Empty({ name, icon, tone = "grey", text, add }: { name: string; icon: L
 }
 
 /** Words with a bar for how many times each was written down. The first eight show, the rest open. */
-function Counts({ rows }: { rows: { words: string; note?: string; count: number | null; hidden: number }[] }) {
-  const most = Math.max(1, ...rows.map((r) => r.count ?? 0));
+function Counts({ rows }: { rows: { words: string; count: number; hidden: number }[] }) {
+  const most = Math.max(1, ...rows.map((r) => r.count));
   const list = (some: typeof rows) => (
     <ul className="counts">
       {some.map((r) => (
         <li key={r.words}>
           <p>
-            <span>{r.words}{r.hidden > 0 && <span className="locked"><Lock size={16} aria-hidden />{r.count === null || r.hidden === r.count ? "private" : `${r.hidden} private`}</span>}{r.note && <small>{r.note}</small>}</span>
-            {r.count !== null && <b>{r.count}</b>}
+            <span>{r.words}{r.hidden > 0 && <Private some={r.hidden < r.count ? r.hidden : undefined} />}</span>
+            <b>{r.count}</b>
           </p>
-          {!!r.count && <i style={{ width: `${(r.count / most) * 100}%` }} />}
+          <i style={{ width: `${(r.count / most) * 100}%` }} />
         </li>
       ))}
     </ul>
@@ -97,7 +102,7 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
   const [values, sizeRows, meds, notes, records, pregnancy, women, closed] = await Promise.all([
     readAll<LabValue>((a, b) => supabase.from("lab_values").select("id, name, printed, value, unit, printed_range, measured_on, record_id, part").eq("person_id", id).order("created_at", { ascending: false }).order("id").range(a, b)),
     readAll<Size>((a, b) => supabase.from("growth_measurements").select("id, measured_on, weight_kg, height_cm, head_cm").eq("person_id", id).order("measured_on").order("created_at").order("id").range(a, b)),
-    readAll<{ local_name: string; strength: string | null; part: string | null; created_at: string }>((a, b) => supabase.from("medications").select("local_name, strength, part, created_at").eq("person_id", id).eq("is_current", true).order("created_at").order("id").range(a, b)),
+    readAll<Medicine>((a, b) => supabase.from("medications").select("id, local_name, strength, part, is_current, started_on, stopped_on").eq("person_id", id).order("is_current", { ascending: false }).order("created_at").order("id").range(a, b)),
     readAll<Note>((a, b) => supabase.from("care_notes").select("kind, title, detail, happened_on, is_private").eq("person_id", id).order("happened_on").order("id").range(a, b)),
     readAll<{ type: string; record_date: string | null }>((a, b) => supabase.from("records").select("type, record_date").eq("person_id", id).eq("type", "visit").not("record_date", "is", null).order("record_date").order("id").range(a, b)),
     isMe ? supabase.from("pregnancies").select("due_date").eq("person_id", id).eq("status", "active").order("created_at", { ascending: false }).limit(1) : null,
@@ -122,7 +127,7 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
   ];
   const what = kinds.find((k) => k.key === q.what)?.key ?? "all";
   const period = PERIODS.find((p) => p.key === q.period)?.key ?? "1y";
-  const from = periodStart(period, today, [...[...tests, ...sizes].flatMap((m) => m.dots.map((d) => d.day)), ...notes.map((n) => n.happened_on), ...visits]);
+  const from = periodStart(period, today, [...[...tests, ...sizes].flatMap((m) => m.dots.map((d) => d.day)), ...notes.map((n) => n.happened_on), ...meds.flatMap((m) => m.started_on ?? m.stopped_on ?? []), ...visits]);
   const inside = (day: string) => day >= from;
   const href = (change: Query) => {
     const now = { person: isMe ? undefined : id, what: what === "all" ? undefined : what, period: period === "1y" ? undefined : period, ...change };
@@ -163,11 +168,18 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
   // The one asked for, else the one with the most numbers in this period, so there is a line to look at
   const mainTest = tests.find((t) => q.test && sameName(t.name, q.test)) ?? [...tests].sort((a, b) => cut(b).dots.length - cut(a).dots.length)[0];
   const taken = countWords(doses.filter((n) => inside(n.happened_on)).map((n) => ({ words: n.title, isPrivate: n.is_private })));
-  const current = meds.map((m) => {
-    const times = taken.find((t) => sameName(t.words, m.local_name));
-    return { words: [m.local_name, m.strength].filter(Boolean).join(", "), note: `Added ${formatDate(m.created_at.slice(0, 10))}`, count: times?.count ?? null, hidden: m.part ? times?.count ?? 1 : times?.hidden ?? 0 };
+  const now = meds.filter((m) => m.is_current).length;
+  // A medicine stopped before the period is left out. One stopped on a day nobody wrote down shows only in "All time".
+  const pills = meds.filter((m) => m.is_current || (m.stopped_on ? inside(m.stopped_on) : period === "all")).map((m) => {
+    const left = m.started_on ? place(m.started_on, from, today) * 100 : null;
+    return {
+      id: m.id, name: [m.local_name, m.strength].filter(Boolean).join(", "), isPrivate: !!m.part, stopped: !m.is_current,
+      days: m.started_on && m.stopped_on ? `${brief(m.started_on)} to ${brief(m.stopped_on)}` : m.started_on ? `${m.is_current ? "since" : "from"} ${brief(m.started_on)}` : m.stopped_on ? `stopped ${brief(m.stopped_on)}` : null,
+      left, width: left === null ? 0 : (m.stopped_on ? place(m.stopped_on, from, today) * 100 : 100) - left,
+      times: taken.find((t) => sameName(t.words, m.local_name))?.count,
+    };
   });
-  const others = taken.filter((t) => !meds.some((m) => sameName(m.local_name, t.words))).map((t) => ({ ...t, note: "Not in the list of medicines now" }));
+  const others = taken.filter((t) => !pills.some((p) => sameName(meds.find((m) => m.id === p.id)!.local_name, t.words)));
   const felt = symptoms.filter((n) => inside(n.happened_on));
   const seen = visits.filter(inside), bars = countDays(seen, from, today), tallest = Math.max(2, ...bars.map((b) => b.count));
   const add = (h: string, label: string) => person.canEdit && { href: h, label };
@@ -187,13 +199,23 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
           ? what === "all" ? <>{line(sizes[0], "grey")}{minis(sizes.slice(1), () => href({ what: "size" }))}</> : sizes.map((m) => line(m, "grey"))
           : <Empty name={child ? "Growth" : "Weight"} icon={Ruler} text={nothing} add={add(`/app/person/${id}/${child ? "growth" : "profile"}`, child ? "Add a measurement" : "Add a weight")} />)}
 
-        {show("medicines") && (current.length + others.length
+        {show("medicines") && (pills.length + others.length
           ? (
             <section className="card tint">
               <Top name="Medicines" icon={Pill} />
-              <p className="figure">{current.length} <small>now</small></p>
-              <Counts rows={[...current, ...others]} />
-              {taken.length > 0 && <p className="small strong">The bars show how many times each was written down in this period.</p>}
+              <p className="figure">{now} <small>now{pills.length > now && `, ${pills.length - now} stopped`}</small></p>
+              <ul className="counts">
+                {pills.map((m) => (
+                  <li key={m.id}>
+                    <p><span>{m.name}{m.isPrivate && <Private />}</span>{m.days && <small className="days">{m.days}</small>}</p>
+                    {m.left !== null && <div className="track"><i className={m.stopped ? "past" : undefined} style={{ insetInlineStart: `${Math.min(97, m.left)}%`, width: `${Math.max(3, m.width)}%` }} /></div>}
+                    {!!m.times && <small>Written down {m.times === 1 ? "once" : `${m.times} times`}</small>}
+                  </li>
+                ))}
+              </ul>
+              {pills.some((m) => m.left !== null) && <p className="ends-of"><span>{start}</span><span>Today</span></p>}
+              {others.length > 0 && <details><summary>Also written down</summary><Counts rows={others} /></details>}
+              {person.canEdit && pills.some((m) => m.left === null) && <Link className="card-link" href={`/app/person/${id}/profile`}>Add the first day of a medicine</Link>}
             </section>
           )
           : <Empty name="Medicines" icon={Pill} tone="tint" text={nothing} add={add(`/app/person/${id}/profile`, "Add a medicine")} />)}
