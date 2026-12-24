@@ -29,10 +29,13 @@ export default async function AdminPlans({ searchParams }: { searchParams: Promi
                 <label key={key} className="field"><span>{label}</span><input type="number" name={key} min={key === "people" ? 1 : 0} step={1} inputMode="numeric" defaultValue={p[column] ?? ""} placeholder="No limit" /></label>
               ))}
             </div>
-            <fieldset><legend>Extras</legend>
-              <p className="small muted">These are planned. Each one opens for this plan once it is built.</p>
-              {EXTRAS.map((e) => <label key={e.key} className="switch">{e.label}<input type="checkbox" name="extra" value={e.key} defaultChecked={p.features.includes(e.key)} /></label>)}
-            </fieldset>
+            {[{ title: "Extras", about: "Off closes it for everyone on this plan. What they already wrote stays readable, and reminders already set keep working.", list: EXTRAS.filter((e) => e.built) },
+              { title: "Not built yet", about: "Nobody can use these today. Your choice here counts once each one is built.", list: EXTRAS.filter((e) => !e.built) }].map(({ title, about, list }) => (
+              <fieldset key={title}><legend>{title}</legend>
+                <p className="small muted">{about}</p>
+                {list.map((e) => <label key={e.key} className="switch">{e.label}<input type="checkbox" name="extra" value={e.key} defaultChecked={p.features.includes(e.key)} /></label>)}
+              </fieldset>
+            ))}
             <Submit>Save {p.name}</Submit>
           </form>
         </details>

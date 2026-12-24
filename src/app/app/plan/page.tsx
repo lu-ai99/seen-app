@@ -1,4 +1,4 @@
-import { BriefcaseMedical, Check, Download, Share, Users } from "lucide-react";
+import { AlarmClock, BriefcaseMedical, Check, Download, Share, Users } from "lucide-react";
 import { Back, Fact, Head, Leaf, Point } from "@/components/ui";
 import { getPeople, requireFamily } from "@/lib/family";
 import { getPlan, planLines, type MyPlan, type Plan } from "@/lib/plan";
@@ -67,6 +67,7 @@ export default async function PlanPage() {
         <Point icon={BriefcaseMedical} title="Emergency card">For everyone you look after</Point>
         <Point icon={Share} title="A page and link for your doctor" />
         <Point icon={Users} title="Sharing your record with your partner">Paying never opens another adult’s record</Point>
+        <Point icon={AlarmClock} title="Reminders for yourself" />
         <Point icon={Download} title="Download or delete everything" />
       </section>
 

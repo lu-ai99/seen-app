@@ -6,9 +6,11 @@
 --   * An adult can always keep a record of their own. If the family's plan has no room, it is on Free.
 --   * A limit only ever stops ADDING. Reading, downloading, correcting and deleting never stop,
 --     and neither do allergies, medicines, conditions and the emergency card.
+--   * An extra (a support plan, reminders for someone else) is open when the plan of that person's record includes it.
+--     Closed means nothing new. What is there can be read, corrected and deleted, and reminders already set keep working.
 --   * A paper in the bin still counts until it is deleted for good, so it can always be put back.
 --   * Limits start switched OFF. They do nothing until an admin turns them on.
--- Refusals use the code PT402, with the reason in "details": people, person, papers, helpers or links.
+-- Refusals use the code PT402, with the reason in "details": people, person, papers, helpers, links, or the key of an extra.
 --
 -- After running this, make someone an admin by hand (never through the app):
 --   insert into private.admins (user_id) select id from auth.users where email = '...';
@@ -238,6 +240,29 @@ do $$ declare t text; begin
   end loop;
 end $$;
 
+-- Extras that are open or closed. Each one that gets built needs a line here, with its key from public.plans.features.
+create function private.limit_extras() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare extra text := tg_argv[0]; pl public.plans%rowtype;
+begin
+  if auth.uid() is null or not private.limits_on() then return new; end if;
+  if extra = 'reminders_others' then  -- your own are open on every plan
+    if private.owns_person(new.person_id) or not private.can_see_person(new.person_id) then return new; end if;
+  elsif not private.can_edit_person(new.person_id) then return new; end if;
+  select * into pl from public.plans where key = private.person_plan(new.person_id);
+  if not found then perform private.over_limit('person', 'This plan does not cover this person, so nothing new can be added'); end if;
+  if not extra = any (pl.features) then perform private.over_limit(extra, format('The %s plan does not include this', pl.name)); end if;
+  return new;
+end; $$;
+do $$ begin  -- both tables come from 0005
+  if to_regclass('public.health_entries') is not null then
+    create trigger limit_extras before insert on public.health_entries for each row when (new.part = 'support') execute function private.limit_extras('support_plan');
+  end if;
+  if to_regclass('public.reminders') is not null then
+    create trigger limit_extras before insert on public.reminders for each row execute function private.limit_extras('reminders_others');
+  end if;
+end $$;
+
 create function private.limit_links() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare pl public.plans%rowtype;
@@ -338,7 +363,8 @@ begin
     'helpers_used', case when from_family then (select count(*) from private.helpers_in(fid)) else 0 end,
     -- Only people whose record the caller looks after
     'people', coalesce((select jsonb_agg(jsonb_build_object('person_id', x.id, 'covered', x.plan is not null, 'papers', x.papers,
-        'max_papers', (select p.max_papers from public.plans p where p.key = x.plan)) order by x.created_at)
+        'max_papers', (select p.max_papers from public.plans p where p.key = x.plan),
+        'extras', coalesce((select to_jsonb(p.features) from public.plans p where p.key = case when private.limits_on() then x.plan else 'early' end), '[]')) order by x.created_at)
       from (select p.id, p.created_at, private.person_plan(p.id) as plan,
           private.count_papers(p.id) as papers
         from public.people p where private.can_edit_person(p.id)) x), '[]'));
@@ -449,7 +475,7 @@ end; $$;
 do $$ declare f record; begin
   for f in select p.oid::regprocedure as sig, n.nspname, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where (n.nspname = 'private' and p.proname in ('limits_on', 'best_subscription', 'home_family', 'family_payer', 'family_plan', 'plan_places', 'places_used', 'person_plan', 'count_papers', 'helpers_in',
-        'over_limit', 'count_one_at_a_time', 'limit_people', 'limit_papers', 'limit_uncovered', 'limit_extra_papers', 'limit_links', 'limit_helper_invites', 'limit_helpers', 'keep_one_family', 'birth_gift', 'admin_only', 'write_down'))
+        'over_limit', 'count_one_at_a_time', 'limit_people', 'limit_papers', 'limit_uncovered', 'limit_extra_papers', 'limit_extras', 'limit_links', 'limit_helper_invites', 'limit_helpers', 'keep_one_family', 'birth_gift', 'admin_only', 'write_down'))
        or (n.nspname = 'public' and p.proname in ('my_plan', 'is_admin', 'admin_accounts', 'admin_overview', 'admin_give_plan', 'admin_end_plan', 'admin_change_plan', 'admin_set_limits', 'store_event'))
   loop
     execute format('revoke execute on function %s from public, anon, authenticated', f.sig);

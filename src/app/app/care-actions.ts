@@ -179,7 +179,7 @@ export async function addReminder(formData: FormData) {
   const ends_on = date(formData, "ends_on");
   if (ends_on && ends_on < starts_on) failed(form, "The last day is before the first day. Please check the dates.");
   const { data, error } = await supabase.from("reminders").insert({ ...row, kind: "medicine", title, medication_id: med?.id ?? null, times, weekdays, starts_on, ends_on }).select("id").single();
-  if (error) failed(form);
+  if (error) failed(form, planRefusal(error));
   done(page, { saved: data!.id });
 }
 

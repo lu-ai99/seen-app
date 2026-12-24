@@ -238,6 +238,64 @@ const seen = await must(boss.rpc("admin_overview"));
 ok("admin: overview counts accounts by plan", seen.limits_on === true && seen.accounts >= 6 && seen.by_plan.solo >= 1, seen);
 ok("admin: every change is written down", Number(sql(`select count(*) from private.admin_log where admin_id = '${boss.uid}'`)) >= 10);
 
+// ---- Extras: open or closed for each record, by its plan ----
+if (sql("select to_regclass('public.reminders') is not null") === "t") {
+  const [tess, aunt, pat] = await Promise.all(["tess", "aunt", "pat"].map(join));
+  const [tf, tme] = await start(tess, "Tess");
+  await limits(false);
+  const adam = (await must(person(tess, tf, "Adam"))).id;
+  const today = day(0).slice(0, 10);
+  const support = (title, c = tess) => c.from("health_entries").insert({ family_id: tf, person_id: adam, part: "support", area: "Helps", title }).select("id").single();
+  const food = () => tess.from("health_entries").insert({ family_id: tf, person_id: adam, part: "food", area: "Reactions", title: "Egg" }).select("id").single();
+  const remind = (person_id, c = tess, more = {}) => c.from("reminders").insert({ family_id: tf, person_id, kind: "medicine", title: "Iron", times: ["08:00"], starts_on: today, ...more }).select("id").single();
+  const extras = async (pid) => (await plan(tess)).people.find((p) => p.person_id === pid).extras ?? ["not said"];
+  await allowed("limits off: a support plan is open", support("Before"));
+  ok("limits off: the app hears that every extra is open", (await extras(adam)).length === 12, await extras(adam));
+  await limits(true);
+
+  await limited("Free: a child it does not cover gets no support plan", "person", support("No"));
+  await limited("Free: nor new reminders", "person", remind(adam));
+  await allowed("Free: reminders for yourself are always open", remind(tme));
+  ok("Free: the app hears which extras are closed", (await extras(tme)).length === 0 && (await extras(adam)).length === 0);
+
+  await give(tess, "duo");
+  const kept = await allowed("Duo: a support plan is open", support("Quiet room"));
+  const rings = await allowed("Duo: reminders for a child are open", remind(adam));
+  const inv = await must(invite(tess, tf, { child_ids: [adam], child_level: "helper", label: "Aunt" }));
+  await must(aunt.rpc("accept_invite", { invite_token: inv.token }));
+  await allowed("Duo: a helper can set reminders for the child too", remind(adam, aunt));
+  ok("Duo: the app hears that they are open", (await extras(adam)).includes("support_plan") && (await extras(adam)).includes("reminders_others"));
+
+  const duo = await must(boss.from("plans").select("*").eq("key", "duo").single());
+  const setExtras = (extras) => must(boss.rpc("admin_change_plan", { which: "duo", people: duo.max_people, papers: duo.max_papers, helpers: duo.max_helpers, links: duo.max_links, extras }));
+  await setExtras(duo.features.filter((k) => k !== "support_plan"));
+  await limited("admin: an extra that is switched off closes at once", "support_plan", support("No"));
+  await allowed("admin: and closes nothing else", food());
+  await allowed("admin: reminders were not touched", remind(adam));
+  await setExtras(duo.features.filter((k) => k !== "reminders_others"));
+  await limited("admin: reminders for others close on their own", "reminders_others", remind(adam));
+  await limited("admin: for a helper too", "reminders_others", remind(adam, aunt));
+  await allowed("admin: the support plan is open again", support("Again"));
+  await setExtras(duo.features);
+
+  await end(tess);
+  ok("after a plan ends: the support plan can still be read", (await must(tess.from("health_entries").select("id").eq("part", "support"))).length === 3);
+  await allowed("and corrected", tess.from("health_entries").update({ title: "Quiet corner" }).eq("id", kept.id).select("id").single());
+  await allowed("and deleted", tess.from("health_entries").delete().eq("id", kept.id).select("id").single());
+  await limited("but not added to", "person", support("No"));
+  ok("reminders already set are still there", (await must(tess.from("reminders").select("id").eq("person_id", adam))).length === 2);
+  await allowed("and can be turned off and on", tess.from("reminders").update({ is_on: false }).eq("id", rings.id).select("id").single());
+
+  // An adult who shares their own record: covered by their own Free plan, so the extra decides
+  const [, pme] = await start(pat, "Pat");
+  sql(`insert into public.person_access (person_id, user_id, level) values ('${pme}', '${tess.uid}', 'everything')`);
+  const pf = sql(`select family_id from public.people where id = '${pme}'`);
+  const forPat = () => tess.from("reminders").insert({ family_id: pf, person_id: pme, kind: "medicine", title: "Iron", times: ["08:00"], starts_on: today }).select("id").single();
+  await limited("Free: no reminders for another adult", "reminders_others", forPat());
+  const stranger = await nina.from("reminders").insert({ family_id: tf, person_id: adam, kind: "medicine", title: "x", times: ["08:00"], starts_on: today });
+  ok("a stranger learns nothing about the plan", !!stranger.error && stranger.error.code !== "PT402", stranger.error);
+}
+
 // ---- The 30-day bin (0007): a paper counts until it is deleted for good, so putting it back is always possible ----
 if (sql("select count(*) from information_schema.columns where table_name = 'records' and column_name = 'deleted_at'") === "1") {
   const [binned] = await must(lina.from("records").select("id").eq("person_id", me).not("file_path", "is", null).limit(1));

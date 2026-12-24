@@ -5,6 +5,7 @@ import { DoctorSelect, SpecialtySelect } from "@/components/fields";
 import { pickPerson, requireFamily } from "@/lib/family";
 import { firstName } from "@/lib/names";
 import { clock, readVisitNotes, todayIso } from "@/lib/constants";
+import { closedExtra } from "@/lib/plan";
 import { saveVisit } from "../actions";
 
 export const metadata = { title: "Prepare a visit" };
@@ -20,6 +21,9 @@ export default async function Visit({ searchParams }: { searchParams: Promise<{ 
   ]);
   const { data: reminder } = visit ? await supabase.from("reminders").select("minutes_before").eq("record_id", visit.id).eq("user_id", user.id).maybeSingle() : { data: null };
   const remind = (visit ? reminder?.minutes_before ?? [] : [1440, 120]) as number[];
+  // With a list of people to choose from, the choice stays and saving gives the answer
+  const oneOther = !isMe && (!!visit || people.length === 1);
+  const canRemind = !!reminder || !oneOther || !(await closedExtra(person.id, "reminders_others"));
   const { reason, sideEffect, question, missing } = readVisitNotes(visit?.notes);
   return (
     <>
@@ -40,9 +44,9 @@ export default async function Visit({ searchParams }: { searchParams: Promise<{ 
           <label className="field"><span>When?</span><input type="date" name="record_date" required min={todayIso()} defaultValue={visit?.record_date ?? ""} /></label>
           <label className="field"><span>What time?</span><input type="time" name="visit_time" defaultValue={clock(visit?.visit_time) ?? ""} /></label>
         </div>
-        <fieldset><legend>Remind me</legend>
+        {canRemind && <fieldset><legend>Remind me</legend>
           <div className="chips">{[[1440, "1 day before"], [120, "2 hours before"]].map(([m, l]) => <label key={m} className="chip"><input type="checkbox" name="remind" value={m} defaultChecked={remind.includes(m as number)} />{l}</label>)}</div>
-        </fieldset>
+        </fieldset>}
         <label className="field"><span>Why are you going?</span><textarea name="reason" defaultValue={reason} /></label>
         <label className="field"><span>What do you want to ask?</span><textarea name="question" defaultValue={question} /></label>
         <label className="field"><span>Did a medicine cause a problem?</span><textarea name="side_effect" defaultValue={sideEffect} placeholder="For example, stomach pain after iron tablets" /></label>

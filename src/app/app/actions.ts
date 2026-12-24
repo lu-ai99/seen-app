@@ -219,9 +219,15 @@ export async function saveVisit(formData: FormData) {
   // My own reminder for this visit. The phone rings from the calendar, and later from the phone app.
   const visitId = data![0].id;
   const before = [120, 1440].filter((m) => formData.getAll("remind").includes(String(m)));
-  await supabase.from("reminders").delete().eq("record_id", visitId).eq("user_id", user.id);
-  if (before.length) {
-    const { error: remindError } = await supabase.from("reminders").insert({ family_id: familyId, person_id: personId, kind: "visit", title: fields.title, record_id: visitId, minutes_before: before });
+  const mine = () => supabase.from("reminders");
+  if (!before.length) await mine().delete().eq("record_id", visitId).eq("user_id", user.id);
+  else {
+    // One that is already set is changed, not made again, so it stays when the plan no longer opens new ones
+    const changed = await mine().update({ title: fields.title, minutes_before: before }).eq("record_id", visitId).eq("user_id", user.id).select("id");
+    const { error: remindError } = changed.error || changed.data.length ? changed
+      : await mine().insert({ family_id: familyId, person_id: personId, kind: "visit", title: fields.title, record_id: visitId, minutes_before: before });
+    const refused = planRefusal(remindError);
+    if (refused) done(`/app/person/${personId}/summary`, { visit: visitId, error: `The visit is saved, without a reminder. ${refused}` });
     if (remindError) failed(`/app/visit?person=${personId}&id=${visitId}`, "The visit is saved, but the reminder is not. Please save it again.");
   }
   done(`/app/person/${personId}/summary`, { saved: "1", visit: data![0].id });
